@@ -67,13 +67,12 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
               <button className={btn}>Save</button></form>
             {custom.has(k) && <form action={resetNotificationTemplate} className="mt-2"><input type="hidden" name="key" value={k} /><button className={btnGhost}>Reset to default</button></form>}</details>); })}</div></Card>}
       {can(a.role, "settings.manage") && <Card title="Custom notification options" className="mt-6">
-        <p className="mb-4 text-sm text-charcoal/70">Create messages that administrators can send from any participant record. WhatsApp sends use the exact approved Meta template name below and one body variable (<code>{"{{1}}"}</code>); automatic schedules and bulk sends remain limited to the built-in options.</p>
+        <p className="mb-4 text-sm text-charcoal/70">Create messages for administrators to send by email or manually through WhatsApp from a participant record. Manual WhatsApp opens a prepared chat; you review and press send in WhatsApp. It does not use Meta automatic messaging.</p>
         <form action={saveCustomNotificationTemplate} className="mb-6 grid gap-3 rounded-xl border border-charcoal/10 p-4">
           <h3 className="font-medium">Add notification option</h3>
           <label className="text-sm">Option name<input name="label" required minLength={3} maxLength={80} className={`${field} mt-1`} /></label>
           <label className="text-sm">Email subject<input name="subject" required minLength={3} maxLength={150} className={`${field} mt-1`} /></label>
           <label className="text-sm">Message body<textarea name="body" rows={6} required minLength={10} maxLength={4000} className={`${field} mt-1 font-mono`} /></label>
-          <label className="text-sm">Approved WhatsApp template name<input name="whatsapp_template_name" required pattern="[a-z0-9_]{1,512}" className={`${field} mt-1`} /></label>
           <button className={btn}>Add notification option</button>
         </form>
         <div className="space-y-3">{(saved ?? []).filter((t) => t.label).map((t) => (
@@ -84,7 +83,6 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
               <label className="block text-sm">Option name<input name="label" required minLength={3} maxLength={80} defaultValue={t.label} className={`${field} mt-1`} /></label>
               <label className="block text-sm">Email subject<input name="subject" required minLength={3} maxLength={150} defaultValue={t.subject ?? ""} className={`${field} mt-1`} /></label>
               <label className="block text-sm">Message body<textarea name="body" rows={6} required minLength={10} maxLength={4000} defaultValue={t.body} className={`${field} mt-1 font-mono`} /></label>
-              <label className="block text-sm">Approved WhatsApp template name<input name="whatsapp_template_name" required pattern="[a-z0-9_]{1,512}" defaultValue={t.whatsapp_template_name ?? ""} className={`${field} mt-1`} /></label>
               <button className={btn}>Save custom option</button>
             </form>
           </details>

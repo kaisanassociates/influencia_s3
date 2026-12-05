@@ -50,8 +50,8 @@ async function template(key: NotificationKey) {
     .select("subject,body,whatsapp_template_name").eq("key", key).maybeSingle();
   if (error) throw error;
   if (isCustomNotificationKey(key)) {
-    if (!data?.whatsapp_template_name) return null;
-    return { subject: data.subject ?? "", body: data.body, whatsappTemplateName: data.whatsapp_template_name };
+    if (!data) return null;
+    return { subject: data.subject ?? "", body: data.body, whatsappTemplateName: data.whatsapp_template_name ?? null };
   }
   return {
     subject: data?.subject ?? DEFAULTS[key].subject,
@@ -94,7 +94,7 @@ export async function notify(
       results.push(email);
     }
 
-    if (channels.includes("whatsapp") && ctx.whatsappOptIn) {
+    if (!isCustomNotificationKey(key) && channels.includes("whatsapp") && ctx.whatsappOptIn) {
       const settings = await getNotificationAutomationSettings();
       let image: Buffer | undefined;
       let imageError: string | undefined;

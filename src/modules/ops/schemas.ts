@@ -31,7 +31,8 @@ export const customNotificationTemplateSchema = z.object({
   label: txt(80).pipe(z.string().min(3)),
   subject: txt(150).pipe(z.string().min(3)),
   body: long(4000).pipe(z.string().min(10)),
-  whatsapp_template_name: z.string().trim().regex(/^[a-z0-9_]{1,512}$/),
+  whatsapp_template_name: z.string().optional().transform((value) => (value ?? "").trim())
+    .refine((value) => value === "" || /^[a-z0-9_]{1,512}$/.test(value)),
 });
 
 const whatsappTemplateName = z.string().trim().regex(/^[a-z0-9_]{1,512}$/);

@@ -134,7 +134,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 )}
               />
               <form action={resendNotification}><input type="hidden" name="id" value={id} /><input type="hidden" name="key" value={key} /><button className={btnGhost}>Send notifications</button></form></li>))}</ul>
-          <p className="mt-3 text-xs text-charcoal/60">The WhatsApp link opens a click-to-chat with the message prepared; nothing is sent until you press send there. “Send notifications” sends email and, when the participant opted in, automatic WhatsApp. The official group link is only included for confirmed participants.</p>
+          <p className="mt-3 text-xs text-charcoal/60">The WhatsApp link opens a click-to-chat with the message prepared; nothing is sent until you press send there. “Send notifications” sends email; built-in WhatsApp notifications are sent automatically only to participants who opted in. The official group link is only included for confirmed participants.</p>
         </Card>)}
 
       <section id="notification-history" className="mt-6 scroll-mt-6">

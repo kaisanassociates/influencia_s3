@@ -121,7 +121,7 @@ export async function saveCustomNotificationTemplate(fd: FormData) {
       label: d.label,
       subject: d.subject,
       body: d.body,
-      whatsapp_template_name: d.whatsapp_template_name,
+      whatsapp_template_name: d.whatsapp_template_name || null,
       updated_at: new Date().toISOString(),
     };
 

@@ -200,6 +200,8 @@ describe("ops schemas", () => {
       whatsapp_template_name: "schedule_update",
     };
     expect(customNotificationTemplateSchema.safeParse(option).success).toBe(true);
+    expect(customNotificationTemplateSchema.safeParse({ ...option, whatsapp_template_name: undefined }).success).toBe(true);
+    expect(customNotificationTemplateSchema.safeParse({ ...option, whatsapp_template_name: "" }).success).toBe(true);
     expect(customNotificationTemplateSchema.safeParse({ ...option, key: `custom_${"a".repeat(32)}` }).success).toBe(true);
     expect(customNotificationTemplateSchema.safeParse({ ...option, key: "registration_ack" }).success).toBe(false);
     expect(customNotificationTemplateSchema.safeParse({ ...option, whatsapp_template_name: "Schedule update" }).success).toBe(false);

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   createAdminClient: vi.fn(),
   generateTicket: vi.fn(),
+  sendEmail: vi.fn(),
   sendWhatsAppTemplate: vi.fn(),
   tokenFor: vi.fn(),
 }));
@@ -13,6 +14,7 @@ vi.mock("@/modules/attendance/service", () => ({ tokenFor: mocks.tokenFor }));
 vi.mock("@/modules/notifications/registration-ticket-image", () => ({
   generateRegistrationTicketImage: mocks.generateTicket,
 }));
+vi.mock("@/modules/notifications/email", () => ({ sendEmail: mocks.sendEmail }));
 vi.mock("@/modules/notifications/settings", () => ({
   getNotificationAutomationSettings: vi.fn(async () => ({
     whatsappTemplates: { registration_ack: "registration_ack", registration_approved: "registration_approved" },
@@ -97,7 +99,7 @@ describe("registration approval WhatsApp ticket", () => {
 });
 
 describe("custom notification delivery", () => {
-  it("sends the custom message using its configured approved WhatsApp template name", async () => {
+  it("sends custom email without sending through Meta WhatsApp", async () => {
     const registration = readQuery({
       id: "registration-1",
       edition_id: "edition-1",
@@ -117,7 +119,7 @@ describe("custom notification delivery", () => {
     const customTemplate = readQuery({
       subject: "Schedule update",
       body: "Dear {{name}}, {{event_title}} has an update.",
-      whatsapp_template_name: "schedule_update",
+      whatsapp_template_name: null,
     });
     const insert = vi.fn().mockResolvedValue({ error: null });
     mocks.createAdminClient.mockReturnValue({
@@ -128,12 +130,14 @@ describe("custom notification delivery", () => {
         throw new Error(`Unexpected table: ${table}`);
       }),
     });
+    mocks.sendEmail.mockResolvedValue({ ok: true });
 
-    await expect(notify(customKey, "registration-1", {}, ["whatsapp"])).resolves.toEqual({ ok: true });
-    expect(mocks.sendWhatsAppTemplate).toHaveBeenCalledWith(expect.objectContaining({
-      templateName: "schedule_update",
+    await expect(notify(customKey, "registration-1")).resolves.toEqual({ ok: true });
+    expect(mocks.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      subject: "Schedule update",
       text: expect.stringContaining("Influencia"),
     }));
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ template_key: customKey, channel: "whatsapp" }));
+    expect(mocks.sendWhatsAppTemplate).not.toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ template_key: customKey, channel: "email" }));
   });
 });
