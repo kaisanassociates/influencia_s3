@@ -8,7 +8,7 @@ import { WhatsAppLinkButton } from "@/components/admin/WhatsAppLinkButton";
 import { PaymentVerificationForm } from "@/components/admin/PaymentVerificationForm";
 import { Badge, btn, btnGhost, Card, field, Flash, money, PageTitle, when, type SP } from "@/components/admin/ui";
 import { ALL_CATEGORIES } from "@/modules/registration/categories";
-import { TEMPLATE_LABELS, type TemplateKey } from "@/modules/notifications/templates";
+import { TEMPLATE_KEYS, TEMPLATE_LABELS, type NotificationKey, type TemplateKey } from "@/modules/notifications/templates";
 import { resendNotification } from "@/modules/ops/actions";
 import { paymentBaseDue } from "@/modules/payments/snapshot";
 import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
@@ -46,9 +46,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { reg, history, attendance } = d; const p = reg.participants; const pays = d.payments as unknown as Pay[];
   const answers = customAnswers(reg.details_snapshot);
   const back = `/admin/participants/${id}`;
-  const contactKeys: TemplateKey[] = reg.status === "confirmed" ? ["registration_approved", "event_reminder", "event_day", "post_event_thanks"] : ["registration_ack", "payment_ack"];
+  const customTemplateLabels = new Map(d.customNotificationTemplates.map((template) => [template.key, template.label]));
+  const contactKeys: { key: NotificationKey; label: string }[] = [
+    ...TEMPLATE_KEYS.map((key) => ({ key, label: TEMPLATE_LABELS[key] })),
+    ...d.customNotificationTemplates.map((template) => ({ key: template.key as NotificationKey, label: template.label })),
+  ];
   const wa = can(a.role, "participants.write")
-    ? contactKeys.map((k) => [k, `/admin/participants/${id}/whatsapp?key=${k}`] as const)
+    ? contactKeys.map(({ key, label }) => ({ key, label, link: `/admin/participants/${id}/whatsapp?key=${encodeURIComponent(key)}` }))
     : [];
   const canReview = can(a.role, "registrations.review"), canVerify = can(a.role, "payments.verify"), canRefund = can(a.role, "payments.refund");
   const scholarshipAmount = Number(reg.scholarship_amount ?? 0);
@@ -121,15 +125,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {can(a.role, "participants.write") && (
         <Card title="Contact participant" className="mt-6">
-          <ul className="space-y-2 text-sm">{wa.map(([k, link]) => (
-            <li key={k} className="flex flex-wrap items-center gap-3"><span className="min-w-56">{TEMPLATE_LABELS[k]}</span>
-              {link && <WhatsAppLinkButton
+          <ul className="space-y-2 text-sm">{wa.map(({ key, label, link }) => (
+            <li key={key} className="flex flex-wrap items-center gap-3"><span className="min-w-56">{label}</span>
+              <WhatsAppLinkButton
                 href={link}
                 opened={d.notifications.some((notification) =>
-                  notification.channel === "whatsapp_link" && notification.template_key === k && notification.status === "opened",
+                  notification.channel === "whatsapp_link" && notification.template_key === key && notification.status === "opened",
                 )}
-              />}
-              <form action={resendNotification}><input type="hidden" name="id" value={id} /><input type="hidden" name="key" value={k} /><button className={btnGhost}>Send notifications</button></form></li>))}</ul>
+              />
+              <form action={resendNotification}><input type="hidden" name="id" value={id} /><input type="hidden" name="key" value={key} /><button className={btnGhost}>Send notifications</button></form></li>))}</ul>
           <p className="mt-3 text-xs text-charcoal/60">The WhatsApp link opens a click-to-chat with the message prepared; nothing is sent until you press send there. “Send notifications” sends email and, when the participant opted in, automatic WhatsApp. The official group link is only included for confirmed participants.</p>
         </Card>)}
 
@@ -141,7 +145,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <li key={notification.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div>
                     <p className="font-medium">
-                      {TEMPLATE_LABELS[notification.template_key as TemplateKey] ?? notification.template_key.replace(/_/g, " ")}
+                      {TEMPLATE_LABELS[notification.template_key as TemplateKey] ?? customTemplateLabels.get(notification.template_key) ?? notification.template_key.replace(/_/g, " ")}
                     </p>
                     <p className="text-sm text-charcoal/70">
                       {notification.channel === "whatsapp_link" ? "WhatsApp link" : notification.channel}

@@ -1,4 +1,5 @@
 "use server";
+import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAdmin, requirePermission } from "@/lib/auth";
@@ -9,14 +10,14 @@ import { checkIn, checkInByToken, tokenFor, type CheckInOutcome } from "@/module
 import { eligibleWithoutCertificate, getTemplate, issueCertificate } from "@/modules/certificates/service";
 import { notify } from "@/modules/notifications/service";
 import { generateRegistrationTicketImage } from "@/modules/notifications/registration-ticket-image";
-import { certificateTemplateSchema, bulkSchema, notificationAutomationSchema, notificationTemplateSchema } from "./schemas";
+import { certificateTemplateSchema, bulkSchema, customNotificationTemplateSchema, notificationAutomationSchema, notificationTemplateSchema } from "./schemas";
 import { authenticateRegistrant, type StatusRecord } from "@/modules/registration/service";
 import { supabaseRegistrationRepository } from "@/modules/registration/repository";
 import { certificateForRegistration, renderCertificates } from "@/modules/certificates/service";
 import QRCode from "qrcode";
 import { supabasePaymentRepository } from "@/modules/payments/repository";
 import { computeFee } from "@/modules/payments/fees";
-import { TEMPLATE_KEYS, type TemplateKey } from "@/modules/notifications/templates";
+import { isCustomNotificationKey, isNotificationKey, TEMPLATE_KEYS, type NotificationKey, type TemplateKey } from "@/modules/notifications/templates";
 
 const db = () => createAdminClient();
 const fail = (m = "invalid_input"): never => { throw new Error(m); };
@@ -101,8 +102,45 @@ export async function saveNotificationTemplate(fd: FormData) {
 export async function resetNotificationTemplate(fd: FormData) {
   await run("/admin/notifications", "Template reset to default.", async () => {
     const a = await requirePermission("settings.manage");
-    await db().from("notification_templates").delete().eq("key", text(fd, "key"));
-    await audit(a.adminId, "notification_template.reset", "notification_template", text(fd, "key"));
+    const parsed = notificationTemplateSchema.shape.key.safeParse(text(fd, "key"));
+    if (!parsed.success) fail("invalid_input");
+    const key = parsed.data ?? fail("invalid_input");
+    const { error } = await db().from("notification_templates").delete().eq("key", key);
+    if (error) fail(error.message);
+    await audit(a.adminId, "notification_template.reset", "notification_template", key);
+  });
+}
+
+export async function saveCustomNotificationTemplate(fd: FormData) {
+  await run("/admin/notifications", "Custom notification template saved.", async () => {
+    const a = await requirePermission("settings.manage");
+    const p = customNotificationTemplateSchema.safeParse(Object.fromEntries(fd));
+    if (!p.success) fail("invalid_input");
+    const d = p.data!;
+    const values = {
+      label: d.label,
+      subject: d.subject,
+      body: d.body,
+      whatsapp_template_name: d.whatsapp_template_name,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (d.key) {
+      const { data: before, error: readError } = await db().from("notification_templates").select("*").eq("key", d.key).maybeSingle();
+      if (readError) throw new Error(readError.message);
+      if (!before || !isCustomNotificationKey(before.key) || !before.label) fail();
+      const { data: updated, error } = await db().from("notification_templates")
+        .update(values).eq("key", d.key).not("label", "is", null).select("key").maybeSingle();
+      if (error) fail(error.code === "23505" ? "duplicate_key" : error.message);
+      if (!updated) fail();
+      await audit(a.adminId, "notification_template.updated", "notification_template", d.key, before, values);
+      return;
+    }
+
+    const key = `custom_${randomUUID().replace(/-/g, "")}`;
+    const { error } = await db().from("notification_templates").insert({ key, ...values });
+    if (error) fail(error.code === "23505" ? "duplicate_key" : error.message);
+    await audit(a.adminId, "notification_template.created", "notification_template", key, null, values);
   });
 }
 
@@ -148,10 +186,10 @@ export async function sendBulk(fd: FormData) {
 }
 export async function resendNotification(fd: FormData) {
   const id = text(fd, "id"); const key = text(fd, "key"); const path = `/admin/participants/${id}`;
-  await run(path, "Email sent.", async () => {
+  await run(path, "Notifications sent.", async () => {
     const a = await requirePermission("participants.write");
-    const parsed = notificationTemplateSchema.shape.key.safeParse(key); if (!parsed.success) fail();
-    const r = await notify(parsed.data!, id, { reason: text(fd, "reason") });
+    const notificationKey: NotificationKey = isNotificationKey(key) ? key : fail();
+    const r = await notify(notificationKey, id, { reason: text(fd, "reason") });
     if (!r.ok) fail(r.error === "email_not_configured" || r.error === "whatsapp_not_configured" ? r.error : "unavailable");
     await audit(a.adminId, "notification.sent", "registration", id, null, { key });
   });

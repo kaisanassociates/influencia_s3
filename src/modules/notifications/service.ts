@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { DEFAULTS, renderTemplate, textToHtml, type TemplateKey, type Vars } from "./templates";
+import { DEFAULTS, isCustomNotificationKey, renderTemplate, textToHtml, type NotificationKey, type Vars } from "./templates";
 import { sendEmail } from "./email";
 import { getNotificationAutomationSettings } from "./settings";
 import { sendWhatsAppTemplate, type WhatsAppResult } from "./whatsapp";
@@ -45,14 +45,24 @@ async function context(registrationId: string, extra: Vars): Promise<Ctx | null>
   };
 }
 
-async function template(key: TemplateKey) {
-  const { data } = await db().from("notification_templates").select("subject,body").eq("key", key).maybeSingle();
-  return data ? { subject: data.subject ?? DEFAULTS[key].subject, body: data.body } : DEFAULTS[key];
+async function template(key: NotificationKey) {
+  const { data, error } = await db().from("notification_templates")
+    .select("subject,body,whatsapp_template_name").eq("key", key).maybeSingle();
+  if (error) throw error;
+  if (isCustomNotificationKey(key)) {
+    if (!data?.whatsapp_template_name) return null;
+    return { subject: data.subject ?? "", body: data.body, whatsappTemplateName: data.whatsapp_template_name };
+  }
+  return {
+    subject: data?.subject ?? DEFAULTS[key].subject,
+    body: data?.body ?? DEFAULTS[key].body,
+    whatsappTemplateName: null,
+  };
 }
 
 export interface NotifyResult { ok: boolean; error?: string }
 
-async function recordAttempt(registrationId: string, key: TemplateKey, channel: DeliveryChannel, result: { ok: boolean; error?: string }) {
+async function recordAttempt(registrationId: string, key: NotificationKey, channel: DeliveryChannel, result: { ok: boolean; error?: string }) {
   const { error } = await db().from("notifications").insert({
     registration_id: registrationId,
     channel,
@@ -66,14 +76,16 @@ async function recordAttempt(registrationId: string, key: TemplateKey, channel: 
 
 /** Sends configured channels and records each attempt. Never breaks registration, payment or approval. */
 export async function notify(
-  key: TemplateKey,
+  key: NotificationKey,
   registrationId: string,
   extra: Vars = {},
   channels: DeliveryChannel[] = ["email", "whatsapp"],
 ): Promise<NotifyResult> {
   try {
     const ctx = await context(registrationId, extra); if (!ctx) return { ok: false, error: "not_found" };
-    const r = renderTemplate(await template(key), ctx.vars);
+    const messageTemplate = await template(key);
+    if (!messageTemplate) return { ok: false, error: "template_not_found" };
+    const r = renderTemplate(messageTemplate, ctx.vars);
     const results: { ok: boolean; error?: string }[] = [];
 
     if (channels.includes("email")) {
@@ -108,7 +120,7 @@ export async function notify(
         ? { ok: false, error: imageError }
         : await sendWhatsAppTemplate({
           to: ctx.whatsapp || ctx.mobile,
-          templateName: settings.whatsappTemplates[key],
+          templateName: messageTemplate.whatsappTemplateName ?? settings.whatsappTemplates[key as keyof typeof settings.whatsappTemplates],
           language: settings.templateLanguage,
           text: r.text,
           image,
@@ -123,14 +135,15 @@ export async function notify(
 }
 
 /** wa.me click-to-chat link carrying the rendered message (no WhatsApp API involved). */
-export async function whatsappLink(key: TemplateKey, registrationId: string, extra: Vars = {}): Promise<string | null> {
+export async function whatsappLink(key: NotificationKey, registrationId: string, extra: Vars = {}): Promise<string | null> {
   const ctx = await context(registrationId, extra); if (!ctx) return null;
   const number = (ctx.whatsapp || ctx.mobile).replace(/\D/g, ""); if (number.length < 10) return null;
-  const r = renderTemplate(await template(key), ctx.vars);
+  const messageTemplate = await template(key); if (!messageTemplate) return null;
+  const r = renderTemplate(messageTemplate, ctx.vars);
   return waLink(number, r.text);
 }
 
-export async function logWhatsAppOpened(registrationId: string, key: TemplateKey): Promise<{ ok: boolean }> {
+export async function logWhatsAppOpened(registrationId: string, key: NotificationKey): Promise<{ ok: boolean }> {
   const { error } = await db().from("notifications").insert({
     registration_id: registrationId, channel: "whatsapp_link", template_key: key, status: "opened",
   });

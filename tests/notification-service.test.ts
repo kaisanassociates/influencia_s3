@@ -27,6 +27,7 @@ vi.mock("qrcode", () => ({
 }));
 
 import { notify } from "@/modules/notifications/service";
+import type { NotificationKey } from "@/modules/notifications/templates";
 
 function readQuery(data: unknown) {
   const query = {
@@ -92,5 +93,47 @@ describe("registration approval WhatsApp ticket", () => {
       text: expect.stringContaining("Dear TEST PERSON,"),
       image: new Uint8Array([4, 5, 6]),
     }));
+  });
+});
+
+describe("custom notification delivery", () => {
+  it("sends the custom message using its configured approved WhatsApp template name", async () => {
+    const registration = readQuery({
+      id: "registration-1",
+      edition_id: "edition-1",
+      reference: "INF3-ABC234",
+      status: "confirmed",
+      details_snapshot: { whatsapp_updates: true },
+      participants: { full_name: "Test Person", email: "test@example.com", mobile: "+919876543210", whatsapp: null },
+      event_editions: {
+        title: "Influencia",
+        starts_at: null,
+        venue_name: "Hotel Tiara",
+        venue_city: "Calicut",
+        whatsapp_group_url: null,
+      },
+    });
+    const customKey: NotificationKey = `custom_${"a".repeat(32)}`;
+    const customTemplate = readQuery({
+      subject: "Schedule update",
+      body: "Dear {{name}}, {{event_title}} has an update.",
+      whatsapp_template_name: "schedule_update",
+    });
+    const insert = vi.fn().mockResolvedValue({ error: null });
+    mocks.createAdminClient.mockReturnValue({
+      from: vi.fn((table: string) => {
+        if (table === "registrations") return registration;
+        if (table === "notification_templates") return customTemplate;
+        if (table === "notifications") return { insert };
+        throw new Error(`Unexpected table: ${table}`);
+      }),
+    });
+
+    await expect(notify(customKey, "registration-1", {}, ["whatsapp"])).resolves.toEqual({ ok: true });
+    expect(mocks.sendWhatsAppTemplate).toHaveBeenCalledWith(expect.objectContaining({
+      templateName: "schedule_update",
+      text: expect.stringContaining("Influencia"),
+    }));
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ template_key: customKey, channel: "whatsapp" }));
   });
 });

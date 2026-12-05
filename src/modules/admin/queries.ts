@@ -94,15 +94,20 @@ export async function registrationDetail(id: string, withPayments: boolean) {
   const d = db();
   const { data: reg, error } = await d.from("registrations").select("*,participants(*),event_editions(code,title)").eq("id", id).maybeSingle();
   if (error) throw error; if (!reg) return null;
-  const [hist, att, pays, notifications] = await Promise.all([
+  const [hist, att, pays, notifications, customNotificationTemplates] = await Promise.all([
     d.from("registration_history").select("*").eq("registration_id", id).order("created_at"),
     d.from("attendance").select("*").eq("registration_id", id).maybeSingle(),
     withPayments ? d.from("payments").select("*,payment_events(*),payment_proofs(*),refunds(*)").eq("registration_id", id).order("created_at", { ascending: false })
       : d.from("payments").select("id,status,method_code,created_at").eq("registration_id", id).order("created_at", { ascending: false }),
     d.from("notifications").select("id,template_key,channel,status,created_at,sent_at").eq("registration_id", id).order("created_at", { ascending: false }),
+    d.from("notification_templates").select("key,label,whatsapp_template_name").not("label", "is", null).order("label"),
   ]);
   if (notifications.error) throw notifications.error;
-  return { reg, history: hist.data ?? [], attendance: att.data, payments: pays.data ?? [], notifications: notifications.data ?? [] };
+  if (customNotificationTemplates.error) throw customNotificationTemplates.error;
+  return {
+    reg, history: hist.data ?? [], attendance: att.data, payments: pays.data ?? [],
+    notifications: notifications.data ?? [], customNotificationTemplates: customNotificationTemplates.data ?? [],
+  };
 }
 
 export async function paymentQueue(editionId: string, status?: string) {

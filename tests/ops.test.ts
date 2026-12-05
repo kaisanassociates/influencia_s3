@@ -4,9 +4,9 @@ import QRCode from "qrcode";
 import { signCheckInToken, verifyCheckInToken } from "@/modules/attendance/token";
 import { canRenderName, generateCertificatesPdf, pdfSafe } from "@/modules/certificates/pdf";
 import { generateETicketPdf } from "@/modules/registration/ticket-pdf";
-import { DEFAULTS, TEMPLATE_KEYS, escapeHtml, renderTemplate, textToHtml } from "@/modules/notifications/templates";
+import { DEFAULTS, isCustomNotificationKey, isNotificationKey, TEMPLATE_KEYS, escapeHtml, renderTemplate, textToHtml } from "@/modules/notifications/templates";
 import { emailConfigured, sendEmail } from "@/modules/notifications/email";
-import { bulkSchema, certificateTemplateSchema, notificationAutomationSchema, notificationTemplateSchema } from "@/modules/ops/schemas";
+import { bulkSchema, certificateTemplateSchema, customNotificationTemplateSchema, notificationAutomationSchema, notificationTemplateSchema } from "@/modules/ops/schemas";
 
 const SECRET = "x".repeat(40);
 const R = "3f2a9c1e-5b7d-4e8a-9c3f-1a2b3c4d5e6f", E = "a1b2c3d4-0000-4000-8000-000000000001";
@@ -191,5 +191,20 @@ describe("ops schemas", () => {
     expect(notificationTemplateSchema.safeParse({ key: "event_day", subject: "Hi there", body: "Long enough body text" }).success).toBe(true);
     expect(notificationTemplateSchema.safeParse({ key: "event_day", subject: "", body: "x" }).success).toBe(false);
     expect(notificationTemplateSchema.safeParse({ key: "unknown", subject: "Hi there", body: "Long enough body text" }).success).toBe(false);
+  });
+  it("custom notification options require a safe custom key and approved WhatsApp template name", () => {
+    const option = {
+      label: "Schedule update",
+      subject: "Important event update",
+      body: "Dear {{name}}, here is an update.",
+      whatsapp_template_name: "schedule_update",
+    };
+    expect(customNotificationTemplateSchema.safeParse(option).success).toBe(true);
+    expect(customNotificationTemplateSchema.safeParse({ ...option, key: `custom_${"a".repeat(32)}` }).success).toBe(true);
+    expect(customNotificationTemplateSchema.safeParse({ ...option, key: "registration_ack" }).success).toBe(false);
+    expect(customNotificationTemplateSchema.safeParse({ ...option, whatsapp_template_name: "Schedule update" }).success).toBe(false);
+    expect(isCustomNotificationKey(`custom_${"a".repeat(32)}`)).toBe(true);
+    expect(isNotificationKey("registration_ack")).toBe(true);
+    expect(isNotificationKey("custom_unknown")).toBe(false);
   });
 });

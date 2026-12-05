@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { clean } from "@/modules/registration/schemas";
-import { TEMPLATE_KEYS } from "@/modules/notifications/templates";
+import { isCustomNotificationKey, TEMPLATE_KEYS } from "@/modules/notifications/templates";
 
 const txt = (max: number) => z.string().optional().transform((v) => clean(v ?? "")).pipe(z.string().max(max, "Too long"));
 const long = (max: number) => z.string().optional().transform((v) => (v ?? "").replace(/\r/g, "").trim()).pipe(z.string().max(max, "Too long"));
@@ -23,6 +23,15 @@ export const certificateTemplateSchema = z.object({
 
 export const notificationTemplateSchema = z.object({
   key: z.enum(TEMPLATE_KEYS), subject: txt(150).pipe(z.string().min(3)), body: long(4000).pipe(z.string().min(10)),
+});
+
+export const customNotificationTemplateSchema = z.object({
+  key: z.string().optional().transform((value) => (value ?? "").trim())
+    .refine((value) => value === "" || isCustomNotificationKey(value)),
+  label: txt(80).pipe(z.string().min(3)),
+  subject: txt(150).pipe(z.string().min(3)),
+  body: long(4000).pipe(z.string().min(10)),
+  whatsapp_template_name: z.string().trim().regex(/^[a-z0-9_]{1,512}$/),
 });
 
 const whatsappTemplateName = z.string().trim().regex(/^[a-z0-9_]{1,512}$/);

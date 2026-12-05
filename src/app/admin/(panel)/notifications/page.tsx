@@ -7,7 +7,7 @@ import { DEFAULTS, TEMPLATE_KEYS, TEMPLATE_LABELS, VARIABLES } from "@/modules/n
 import { getNotificationAutomationSettings } from "@/modules/notifications/settings";
 import { whatsappConfigured } from "@/modules/notifications/whatsapp";
 import { BULK_KEYS } from "@/modules/ops/schemas";
-import { resetNotificationTemplate, saveNotificationAutomation, saveNotificationTemplate, sendBulk } from "@/modules/ops/actions";
+import { resetNotificationTemplate, saveCustomNotificationTemplate, saveNotificationAutomation, saveNotificationTemplate, sendBulk } from "@/modules/ops/actions";
 import { btn, btnGhost, Card, EditionSwitcher, field, Flash, PageTitle, Td, Th, when, type SP } from "@/components/admin/ui";
 
 // Bulk email / PDF / export work can exceed the platform default timeout.
@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams; const { edition, all } = await resolveEdition(sp.edition);
   const db = createAdminClient();
   const [{ data: saved }, { data: log }, automation] = await Promise.all([
-    db.from("notification_templates").select("key,subject,body"),
+    db.from("notification_templates").select("key,subject,body,label,whatsapp_template_name"),
     db.from("notifications").select("id,channel,template_key,status,error,created_at,registrations(reference)").order("created_at", { ascending: false }).limit(60),
     getNotificationAutomationSettings(),
   ]);
@@ -66,6 +66,30 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
               <input name="subject" defaultValue={t.subject ?? ""} className={field} aria-label="Subject" /><textarea name="body" rows={9} defaultValue={t.body} className={`${field} font-mono`} aria-label="Body" />
               <button className={btn}>Save</button></form>
             {custom.has(k) && <form action={resetNotificationTemplate} className="mt-2"><input type="hidden" name="key" value={k} /><button className={btnGhost}>Reset to default</button></form>}</details>); })}</div></Card>}
+      {can(a.role, "settings.manage") && <Card title="Custom notification options" className="mt-6">
+        <p className="mb-4 text-sm text-charcoal/70">Create messages that administrators can send from any participant record. WhatsApp sends use the exact approved Meta template name below and one body variable (<code>{"{{1}}"}</code>); automatic schedules and bulk sends remain limited to the built-in options.</p>
+        <form action={saveCustomNotificationTemplate} className="mb-6 grid gap-3 rounded-xl border border-charcoal/10 p-4">
+          <h3 className="font-medium">Add notification option</h3>
+          <label className="text-sm">Option name<input name="label" required minLength={3} maxLength={80} className={`${field} mt-1`} /></label>
+          <label className="text-sm">Email subject<input name="subject" required minLength={3} maxLength={150} className={`${field} mt-1`} /></label>
+          <label className="text-sm">Message body<textarea name="body" rows={6} required minLength={10} maxLength={4000} className={`${field} mt-1 font-mono`} /></label>
+          <label className="text-sm">Approved WhatsApp template name<input name="whatsapp_template_name" required pattern="[a-z0-9_]{1,512}" className={`${field} mt-1`} /></label>
+          <button className={btn}>Add notification option</button>
+        </form>
+        <div className="space-y-3">{(saved ?? []).filter((t) => t.label).map((t) => (
+          <details key={t.key} className="rounded-xl border border-charcoal/10 p-4">
+            <summary className="cursor-pointer font-medium">{t.label}</summary>
+            <form action={saveCustomNotificationTemplate} className="mt-3 space-y-3">
+              <input type="hidden" name="key" value={t.key} />
+              <label className="block text-sm">Option name<input name="label" required minLength={3} maxLength={80} defaultValue={t.label} className={`${field} mt-1`} /></label>
+              <label className="block text-sm">Email subject<input name="subject" required minLength={3} maxLength={150} defaultValue={t.subject ?? ""} className={`${field} mt-1`} /></label>
+              <label className="block text-sm">Message body<textarea name="body" rows={6} required minLength={10} maxLength={4000} defaultValue={t.body} className={`${field} mt-1 font-mono`} /></label>
+              <label className="block text-sm">Approved WhatsApp template name<input name="whatsapp_template_name" required pattern="[a-z0-9_]{1,512}" defaultValue={t.whatsapp_template_name ?? ""} className={`${field} mt-1`} /></label>
+              <button className={btn}>Save custom option</button>
+            </form>
+          </details>
+        ))}</div>
+      </Card>}
       <Card title="Recent notifications" className="mt-6"><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><Th>When</Th><Th>Reference</Th><Th>Type</Th><Th>Channel</Th><Th>Result</Th></tr></thead><tbody className="divide-y divide-charcoal/5">
         {(log ?? []).map((n) => <tr key={n.id}><Td>{when(n.created_at)}</Td><Td>{(n.registrations as unknown as { reference: string } | null)?.reference ?? "—"}</Td><Td>{n.template_key.replace(/_/g, " ")}</Td><Td>{n.channel === "whatsapp_link" ? "WhatsApp link" : n.channel === "whatsapp" ? "WhatsApp" : n.channel}</Td><Td className={n.status === "failed" ? "text-red-700" : n.status === "sent" ? "text-emerald-800" : "text-amber-800"}>{n.status}{n.error ? ` (${n.error})` : ""}</Td></tr>)}
         {!log?.length && <tr><Td className="py-6 text-center text-charcoal/60">No notification activity yet.</Td></tr>}</tbody></table></div></Card>

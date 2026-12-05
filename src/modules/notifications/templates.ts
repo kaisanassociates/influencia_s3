@@ -3,6 +3,15 @@ export const TEMPLATE_KEYS = [
   "event_reminder", "event_day", "post_event_thanks",
 ] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
+export type NotificationKey = TemplateKey | `custom_${string}`;
+
+export function isCustomNotificationKey(key: string): key is `custom_${string}` {
+  return /^custom_[a-z0-9_]{32}$/.test(key);
+}
+
+export function isNotificationKey(key: string): key is NotificationKey {
+  return (TEMPLATE_KEYS as readonly string[]).includes(key) || isCustomNotificationKey(key);
+}
 
 export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
   registration_ack: "Registration acknowledgement", payment_ack: "Payment details received", payment_rejected: "Payment could not be verified",
