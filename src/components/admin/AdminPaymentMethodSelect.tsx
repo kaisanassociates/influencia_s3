@@ -15,13 +15,16 @@ interface PaymentMethodOption {
 export function AdminPaymentMethodSelect({
   methods,
   scholarshipAmount,
+  currentPayment,
 }: {
   methods: PaymentMethodOption[];
   scholarshipAmount: number;
+  currentPayment?: { methodCode: string; amount: number; currency: string };
 }) {
-  const [selectedCode, setSelectedCode] = useState("");
+  const [selectedCode, setSelectedCode] = useState(currentPayment?.methodCode ?? "");
   const selectedMethod = methods.find((method) => method.code === selectedCode);
-  const fee = selectedMethod
+  const isCurrentPayment = currentPayment?.methodCode === selectedCode;
+  const fee = selectedMethod && !isCurrentPayment
     ? computeFee(selectedMethod.feeAmount, selectedMethod.discounts, selectedMethod.currency)
     : null;
   const scholarship = fee ? applyScholarship(fee.final, scholarshipAmount) : null;
@@ -37,12 +40,25 @@ export function AdminPaymentMethodSelect({
           onChange={(event) => setSelectedCode(event.target.value)}
         >
           <option value="">Select a configured method</option>
+          {currentPayment && !methods.some((method) => method.code === currentPayment.methodCode) && (
+            <option value={currentPayment.methodCode}>
+              Current: {currentPayment.methodCode} · {formatMoney(currentPayment.amount, currentPayment.currency)}
+            </option>
+          )}
           {methods.map((method) => (
-            <option key={method.code} value={method.code}>{method.label} · {method.currency}</option>
+            <option key={method.code} value={method.code}>
+              {method.label}{currentPayment?.methodCode === method.code
+                ? ` (current) · ${formatMoney(currentPayment.amount, currentPayment.currency)}`
+                : ` · ${method.currency}`}
+            </option>
           ))}
         </select>
       </label>
-      {selectedMethod && fee && scholarship ? (
+      {isCurrentPayment && currentPayment ? (
+        <div aria-live="polite" className="space-y-1 text-sm">
+          <p>Current payment total: <strong>{formatMoney(currentPayment.amount, currentPayment.currency)}</strong></p>
+        </div>
+      ) : selectedMethod && fee && scholarship ? (
         <div aria-live="polite" className="space-y-1 text-sm">
           <p>Configured fee: {formatMoney(fee.baseFee, fee.currency)}</p>
           {fee.discountApplied && <p>Method discount ({fee.discountApplied.label}): −{formatMoney(fee.baseFee - fee.final, fee.currency)}</p>}

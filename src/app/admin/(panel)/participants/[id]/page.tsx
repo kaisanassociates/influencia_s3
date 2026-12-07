@@ -68,7 +68,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     ["pending", "proof_submitted", "under_verification", "verified", "partially_refunded"].includes(payment.status),
   );
   const canCreatePayment = canVerify && canAcceptAdminPayment && !paymentForAdminProof && !hasActivePayment;
-  const adminPaymentMethods = canCreatePayment
+  const adminPaymentMethods = canVerify && canAcceptAdminPayment && (canCreatePayment || paymentForAdminProof)
     ? (await supabasePaymentRepository.listMethods(reg.edition_id)).filter((method) =>
       !method.deadline || new Date() <= new Date(method.deadline),
     )
@@ -193,24 +193,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {canVerify && (paymentForAdminProof || adminPaymentMethods.length > 0) && (
           <form action={submitAdminPaymentProof} className="mb-5 space-y-3 rounded-xl border border-charcoal/10 bg-warm p-4">
             <input type="hidden" name="registrationId" value={id} />
-            {paymentForAdminProof ? (
-              <>
-                <input type="hidden" name="paymentId" value={paymentForAdminProof.id} />
-                <h3 className="font-medium">Add payment proof</h3>
-                <p className="text-sm text-charcoal/70">{paymentForAdminProof.method_code} · {money(Number(paymentForAdminProof.amount), paymentForAdminProof.currency)}</p>
-              </>
-            ) : (
-              <>
-                <h3 className="font-medium">Create payment and add proof</h3>
-                <AdminPaymentMethodSelect
-                  methods={adminPaymentMethods.map(({ code, label, currency, feeAmount, discounts }) =>
-                    ({ code, label, currency, feeAmount, discounts }),
-                  )}
-                  scholarshipAmount={scholarshipAmount}
-                />
-                <p className="text-xs text-charcoal/60">The server recalculates the total using the selected method’s current settings.</p>
-              </>
-            )}
+            {paymentForAdminProof && <input type="hidden" name="paymentId" value={paymentForAdminProof.id} />}
+            <h3 className="font-medium">{paymentForAdminProof ? "Add payment proof" : "Create payment and add proof"}</h3>
+            <AdminPaymentMethodSelect
+              methods={adminPaymentMethods.map(({ code, label, currency, feeAmount, discounts }) =>
+                ({ code, label, currency, feeAmount, discounts }),
+              )}
+              scholarshipAmount={scholarshipAmount}
+              currentPayment={paymentForAdminProof
+                ? { methodCode: paymentForAdminProof.method_code, amount: Number(paymentForAdminProof.amount), currency: paymentForAdminProof.currency }
+                : undefined}
+            />
+            <p className="text-xs text-charcoal/60">
+              {paymentForAdminProof
+                ? "Keep the current payment method or choose a different one. Changing method creates a replacement payment with current settings."
+                : "The server recalculates the total using the selected method’s current settings."}
+            </p>
             <label className="block text-sm">Payment proof
               <input name="proof" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" className={`${field} mt-1`} />
             </label>

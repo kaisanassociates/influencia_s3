@@ -241,19 +241,9 @@ export async function submitAdminPaymentProof(fd: FormData) {
     if (!registration) throw new Error("invalid_input");
     if (["confirmed", "rejected", "cancelled"].includes(registration.status)) throw new Error("invalid_state");
 
-    let paymentId = input.paymentId;
-    let methodCode = input.methodCode;
-    if (paymentId) {
-      const payment = await payRepo.getPayment(paymentId);
-      if (!payment || payment.registrationId !== registration.id || !["pending", "rejected"].includes(payment.status)) {
-        throw new Error("invalid_state");
-      }
-      methodCode = payment.method;
-    } else {
-      const livePayment = await payRepo.getLivePayment(registration.id);
-      if (livePayment && livePayment.status !== "rejected") throw new Error("payment_in_progress");
+    const createAdminPaymentForMethod = async (code: string) => {
       const methods = await payRepo.listMethods(registration.edition_id);
-      const method = methods.find((candidate) => candidate.code === input.methodCode);
+      const method = methods.find((candidate) => candidate.code === code);
       const now = new Date();
       if (!method || (method.deadline && now > new Date(method.deadline))) throw new Error("payment_method_unavailable");
       const fee = computeFee(method.feeAmount, method.discounts, method.currency, now);
@@ -262,10 +252,32 @@ export async function submitAdminPaymentProof(fd: FormData) {
         ...(fee.discountApplied ? [fee.discountApplied] : []),
         ...(scholarship.applied > 0 ? [{ label: "Scholarship award", type: "fixed", value: scholarship.applied }] : []),
       ];
-      paymentId = await payRepo.createPayment(
+      return payRepo.createPayment(
         registration.id, method.code, scholarship.final, discounts, Number(registration.scholarship_amount ?? 0),
       );
-      methodCode = method.code;
+    };
+
+    let paymentId = input.paymentId;
+    let methodCode = input.methodCode;
+    if (paymentId) {
+      const payment = await payRepo.getPayment(paymentId);
+      if (!payment || payment.registrationId !== registration.id || !["pending", "rejected"].includes(payment.status)) {
+        throw new Error("invalid_state");
+      }
+      if (input.methodCode && input.methodCode !== payment.method) {
+        const livePayment = await payRepo.getLivePayment(registration.id);
+        if (livePayment && livePayment.id !== payment.id && livePayment.status !== "rejected") throw new Error("payment_in_progress");
+        paymentId = await createAdminPaymentForMethod(input.methodCode);
+        methodCode = input.methodCode;
+      } else {
+        methodCode = payment.method;
+      }
+    } else {
+      const livePayment = await payRepo.getLivePayment(registration.id);
+      if (livePayment && livePayment.status !== "rejected") throw new Error("payment_in_progress");
+      if (!input.methodCode) throw new Error("payment_method_unavailable");
+      paymentId = await createAdminPaymentForMethod(input.methodCode);
+      methodCode = input.methodCode;
     }
 
     await payRepo.submitAdminProof(paymentId, transactionRef, {
