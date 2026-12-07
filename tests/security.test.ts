@@ -34,13 +34,17 @@ function walk(dir: string): string[] {
 }
 const files = walk(SRC);
 const read = (f: string) => fs.readFileSync(f, "utf8");
-const rel = (f: string) => path.relative(SRC, f);
+const rel = (f: string) => path.relative(SRC, f).replaceAll(path.sep, "/");
 
 describe("server action authorization guard", () => {
   // Public (participant-facing) actions are authenticated by reference+contact and rate limited instead of by admin login.
   const PUBLIC = new Set(["submitRegistration", "checkStatus", "loadPaymentView", "selectPaymentMethod", "submitPaymentProof", "beginRazorpay", "finishRazorpay", "getMyTicket", "downloadMyCertificate", "signIn", "requestUpload", "scanCheckIn", "addGalleryItems",
-    "startEnrollment", "confirmEnrollment", "verifyLoginCode", "disableMfa"]);
+    "downloadMyTicket", "startEnrollment", "confirmEnrollment", "verifyLoginCode", "disableMfa"]);
   const HARMLESS = new Set(["signOut"]); // ends the caller's own session; nothing to protect
+  const DELEGATED_ADMIN_ACTIONS: Record<string, RegExp> = {
+    removeRegistrationFromList: /setRegistrationRemoved\(fd,\s*true\)/,
+    restoreRegistrationToList: /setRegistrationRemoved\(fd,\s*false\)/,
+  };
   const actionFiles = files.filter((f) => /^"use server"/.test(read(f).trimStart()));
   it("finds the action files", () => { expect(actionFiles.length).toBeGreaterThanOrEqual(6); });
   for (const f of actionFiles) {
@@ -51,13 +55,15 @@ describe("server action authorization guard", () => {
         const name = p.slice(0, p.indexOf("("));
         const body = p.slice(0, (p.indexOf("\nexport ") === -1 ? p.length : p.indexOf("\nexport ")));
         const guarded = /requirePermission\(|getAdmin\(|await me\(\)/.test(body);
+        const delegated = DELEGATED_ADMIN_ACTIONS[name]?.test(body) &&
+          /async function setRegistrationRemoved[\s\S]*?requirePermission\("participants\.write"\)/.test(src);
         if (HARMLESS.has(name)) continue;
         if (PUBLIC.has(name)) {
           const limited = /rateLimit(Shared)?\(|limited\(|client\(|clientKey\(|await me\(\)|getAdmin\(|requirePermission\(|run\(/.test(body);
           expect(limited, `${name} is public but not rate limited/authenticated`).toBe(true);
         } else {
           // admin actions funnel through run(path, msg, async () => { requirePermission(...) }) or call it directly
-          expect(guarded || /\bdel\(|\brun\(/.test(body) && /requirePermission\(/.test(src), `${rel(f)}:${name} has no authorization check`).toBe(true);
+          expect(guarded || delegated || /\bdel\(|\brun\(/.test(body) && /requirePermission\(/.test(src), `${rel(f)}:${name} has no authorization check`).toBe(true);
         }
       }
     });
@@ -117,9 +123,12 @@ describe("deployment portability", () => {
     }
   });
   it("outbound hosts are limited to the documented third parties", () => {
-    const allowed = /(supabase\.co|api\.resend\.com|api\.razorpay\.com|checkout\.razorpay\.com|youtube(-nocookie)?\.com|youtu\.be|i\.ytimg\.com|vimeo\.com|wa\.me|schema\.org|openapi\.vercel\.sh|chat\.whatsapp\.com|facebook\.com|instagram\.com|linkedin\.com|fb\.com|fb\.me|example\.com|w3\.org|github\.com|react\.dev|nextjs\.org|resend\.com|lumberjack\.razorpay\.com|api\.razorpay)/i;
+    const allowed = /(supabase\.co|api\.resend\.com|api\.razorpay\.com|checkout\.razorpay\.com|youtube(-nocookie)?\.com|youtu\.be|i\.ytimg\.com|vimeo\.com|wa\.me|schema\.org|openapi\.vercel\.sh|chat\.whatsapp\.com|facebook\.com|instagram\.com|linkedin\.com|fb\.com|fb\.me|example\.com|w3\.org|github\.com|react\.dev|nextjs\.org|resend\.com|lumberjack\.razorpay\.com|api\.razorpay|(oauth2|gmail)\.googleapis\.com)/i;
     for (const f of files.filter((x) => !/schemas\.ts$|video\.ts$/.test(x))) {
-      for (const m of read(f).matchAll(/https?:\/\/([a-z0-9.*-]+\.[a-z]{2,})/gi)) expect(m[1], `${rel(f)} -> ${m[0]}`).toMatch(allowed);
+      for (const m of read(f).matchAll(/https?:\/\/([a-z0-9.*-]+\.[a-z]{2,})/gi)) {
+        if (m[1].endsWith(".invalid")) continue;
+        expect(m[1], `${rel(f)} -> ${m[0]}`).toMatch(allowed);
+      }
     }
   });
 });
