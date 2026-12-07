@@ -38,6 +38,18 @@ export const supabasePaymentRepository: PaymentRepository = {
   async createPayment(regId, method, amount, discounts, scholarshipAmount) {
     return (await rpc("create_payment", { p_registration: regId, p_method: method, p_fee: amount, p_discount: discounts, p_scholarship_amount: scholarshipAmount })) as string;
   },
+  async saveScholarship(registrationId, paymentId, scholarshipAmount, scholarshipReason, actor) {
+    const data = await rpc("admin_save_payment_scholarship", {
+      p_registration: registrationId,
+      p_payment: paymentId,
+      p_scholarship_amount: scholarshipAmount,
+      p_scholarship_reason: scholarshipReason,
+      p_actor: actor,
+    }, "admin_payment_scholarship_migration_missing");
+    const applied = Number(data);
+    if (!Number.isFinite(applied) || applied < 0) throw new Error("invalid_scholarship_save_result");
+    return applied;
+  },
   async setGatewayOrder(paymentId, orderId) { await rpc("set_gateway_order", { p_payment: paymentId, p_order: orderId }); },
   async submitProof(paymentId, txnRef, file) {
     let path: string | null = null;

@@ -37,6 +37,8 @@ export const errMsg = (e: unknown) => {
     payment_proof_invalid: "Upload a valid payment proof (JPG, PNG, WebP, or PDF) up to 5 MB.",
     payment_proof_cleanup_failed: "The payment proof could not be submitted and its uploaded file could not be removed. Contact the project owner before retrying.",
     admin_payment_proof_migration_missing: "Admin payment proof submission is not configured in the database. Apply migration 0034_admin_payment_proof_submission.sql, then retry.",
+    admin_payment_scholarship_migration_missing: "Saving a scholarship with payment proof is not configured in the database. Apply migration 0035_admin_payment_scholarship.sql, then retry.",
+    invalid_scholarship_save_result: "The scholarship could not be saved. Refresh the participant page and try again.",
     scholarship_approval_migration_missing: "Scholarship approval is not configured in the database. Ask the Supabase project owner to apply migration 0022_registration_scholarships.sql, then retry.",
     scholarship_deduction_migration_missing: "Scholarship payment deductions are not configured in the database. Ask the Supabase project owner to apply migrations 0022_registration_scholarships.sql and 0023_scholarship_payment_deduction.sql, then retry.",
     scholarship_payment_migration_missing: "Immediate payment and scholarship verification are not configured in the database. Ask the Supabase project owner to apply migration 0024_immediate_payment_scholarship_credit.sql, then retry.",

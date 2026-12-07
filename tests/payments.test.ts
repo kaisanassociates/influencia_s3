@@ -34,6 +34,7 @@ function repo(methods: MethodSetting[] = [upi, rzp]) {
       if (old) old.status = "failed";
       const id = `p${payments.size + 1}`;
       payments.set(id, { id, registrationId: rid, status: "pending", amount, currency: "INR", method, gatewayOrderId: null, rejectionReason: null, transactionRef: null }); calls.push(`create:${method}:${amount}`); return id; },
+    saveScholarship: async (_rid, _paymentId, amount) => amount,
     setGatewayOrder: async (id, o) => { payments.get(id)!.gatewayOrderId = o; },
     submitProof: async (id, ref, f) => { calls.push(`proof:${ref}:${f?.mime ?? "none"}`); payments.get(id)!.status = "proof_submitted"; },
     submitAdminProof: async () => {},

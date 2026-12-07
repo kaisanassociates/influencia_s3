@@ -13,6 +13,7 @@ export function PaymentVerificationForm({
   scholarshipReason,
   currency,
   alreadyVerified = false,
+  formId,
 }: {
   paymentId: string;
   back: string;
@@ -21,6 +22,7 @@ export function PaymentVerificationForm({
   scholarshipReason: string | null;
   currency: string;
   alreadyVerified?: boolean;
+  formId?: string;
 }) {
   const [awarded, setAwarded] = useState(scholarshipAmount > 0);
   const [amountInput, setAmountInput] = useState(scholarshipAmount > 0 ? String(scholarshipAmount) : "");
@@ -29,6 +31,21 @@ export function PaymentVerificationForm({
   const requestedScholarship = awarded && Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : 0;
   const appliedScholarship = Math.min(baseAmount, requestedScholarship);
   const netDue = Math.max(0, Math.round((baseAmount - appliedScholarship) * 100) / 100);
+
+  if (formId) {
+    return (
+      <button
+        form={formId}
+        formAction={verifyPayment}
+        formNoValidate
+        name="verifyPaymentId"
+        value={paymentId}
+        className={`${btn} disabled:opacity-50`}
+      >
+        {alreadyVerified ? "Save scholarship adjustment" : "Verify payment"}
+      </button>
+    );
+  }
 
   return (
     <form action={verifyPayment} className="space-y-3 rounded-xl bg-warm p-4">

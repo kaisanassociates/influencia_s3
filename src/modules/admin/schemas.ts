@@ -87,6 +87,9 @@ export const adminPaymentProofSchema = z.object({
     .refine((value) => value === "" || /^[a-z0-9_]{1,40}$/.test(value)),
   transactionRef: z.string().optional().transform((value) => (value ?? "").trim())
     .refine((value) => value === "" || /^[A-Za-z0-9\-_/]{6,40}$/.test(value)),
+  scholarship: z.literal("on").optional(),
+  scholarshipAmount: z.string().max(20).optional(),
+  scholarshipReason: scholarshipReasonSchema,
 });
 
 export const registrationAnswerEditSchema = z.object({

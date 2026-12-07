@@ -73,6 +73,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       !method.deadline || new Date() <= new Date(method.deadline),
     )
     : [];
+  const canSubmitAdminProof = Boolean(paymentForAdminProof || (canCreatePayment && adminPaymentMethods.length > 0));
+  const hasPaymentVerificationAction = pays.some((payment) =>
+    adminCanVerify(payment.status, payment.method_code) || ["verified", "partially_refunded"].includes(payment.status),
+  );
+  const showPaymentActionForm = canVerify && (canSubmitAdminProof || hasPaymentVerificationAction);
+  const paymentFormId = "participant-payment-actions";
   return (
     <>
       <PageTitle actions={<Badge value={reg.status} />}>{p.full_name} <span className="text-lg text-charcoal/60">· {reg.reference}</span></PageTitle>
@@ -190,33 +196,45 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {reg.scholarship_reason && <p className="mt-1 text-charcoal/70">Reason: {reg.scholarship_reason}</p>}
         </div>}
         {canPay && scholarshipCreditDue > 0 && <p className="mb-3 text-sm text-crimson">Credit / refund due: <strong>{money(scholarshipCreditDue, pays[0]?.currency ?? "INR")}</strong>. This is not recorded as refunded until a refund is processed.</p>}
-        {canVerify && (paymentForAdminProof || adminPaymentMethods.length > 0) && (
-          <form action={submitAdminPaymentProof} className="mb-5 space-y-3 rounded-xl border border-charcoal/10 bg-warm p-4">
+        {showPaymentActionForm && (
+          <form id={paymentFormId} action={submitAdminPaymentProof} className="mb-5 space-y-3 rounded-xl border border-charcoal/10 bg-warm p-4">
             <input type="hidden" name="registrationId" value={id} />
             {paymentForAdminProof && <input type="hidden" name="paymentId" value={paymentForAdminProof.id} />}
-            <h3 className="font-medium">{paymentForAdminProof ? "Add payment proof" : "Create payment and add proof"}</h3>
+            <input type="hidden" name="back" value={back} />
+            <h3 className="font-medium">{canSubmitAdminProof
+              ? paymentForAdminProof ? "Add payment proof and scholarship" : "Create payment, add proof, and scholarship"
+              : "Scholarship and payment review"}</h3>
             <AdminPaymentMethodSelect
               methods={adminPaymentMethods.map(({ code, label, currency, feeAmount, discounts }) =>
                 ({ code, label, currency, feeAmount, discounts }),
               )}
               scholarshipAmount={scholarshipAmount}
+              scholarshipReason={reg.scholarship_reason ?? null}
+              showMethodSelector={canSubmitAdminProof}
               currentPayment={paymentForAdminProof
-                ? { methodCode: paymentForAdminProof.method_code, amount: Number(paymentForAdminProof.amount), currency: paymentForAdminProof.currency }
+                ? {
+                    methodCode: paymentForAdminProof.method_code,
+                    amount: Number(paymentForAdminProof.amount),
+                    baseAmount: paymentBaseDue(paymentForAdminProof.fee_snapshot, Number(paymentForAdminProof.amount)),
+                    currency: paymentForAdminProof.currency,
+                  }
                 : undefined}
             />
-            <p className="text-xs text-charcoal/60">
-              {paymentForAdminProof
-                ? "Keep the current payment method or choose a different one. Changing method creates a replacement payment with current settings."
-                : "The server recalculates the total using the selected method’s current settings."}
-            </p>
-            <label className="block text-sm">Payment proof
-              <input name="proof" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" className={`${field} mt-1`} />
-            </label>
-            <label className="block text-sm">Transaction reference (optional)
-              <input name="transactionRef" maxLength={40} pattern="[A-Za-z0-9_/-]{6,40}" className={`${field} mt-1`} />
-            </label>
-            <p className="text-xs text-charcoal/60">Accepted: JPG, PNG, WebP, or PDF up to 5 MB. The submitted proof will appear below for review and verification.</p>
-            <button className={btn}>{paymentForAdminProof ? "Submit payment proof for review" : "Create payment and submit proof"}</button>
+            {canSubmitAdminProof && <>
+              <p className="text-xs text-charcoal/60">
+                {paymentForAdminProof
+                  ? "Keep the current payment method or choose a different one. Changing method creates a replacement payment with current settings."
+                  : "The server recalculates the total using the selected method’s current settings."}
+              </p>
+              <label className="block text-sm">Payment proof
+                <input name="proof" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" className={`${field} mt-1`} />
+              </label>
+              <label className="block text-sm">Transaction reference (optional)
+                <input name="transactionRef" maxLength={40} pattern="[A-Za-z0-9_/-]{6,40}" className={`${field} mt-1`} />
+              </label>
+              <p className="text-xs text-charcoal/60">Accepted: JPG, PNG, WebP, or PDF up to 5 MB. The submitted proof will appear below for review and verification.</p>
+              <button className={btn}>{paymentForAdminProof ? "Submit payment proof for review" : "Create payment and submit proof"}</button>
+            </>}
           </form>
         )}
         {canCreatePayment && adminPaymentMethods.length === 0 && (
@@ -239,7 +257,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     </div>}
                     <PaymentVerificationForm paymentId={x.id} back={back} baseAmount={paymentBaseDue(x.fee_snapshot, Number(x.amount))}
                       scholarshipAmount={scholarshipAmount} scholarshipReason={reg.scholarship_reason ?? null}
-                      currency={x.currency} alreadyVerified={["verified", "partially_refunded"].includes(x.status)} />
+                      currency={x.currency} alreadyVerified={["verified", "partially_refunded"].includes(x.status)}
+                      formId={paymentFormId} />
                   </div>
                   {adminCanReject(x.status) && <form action={rejectPayment} className="flex gap-2"><input type="hidden" name="paymentId" value={x.id} /><input type="hidden" name="back" value={back} /><input name="reason" required minLength={3} placeholder="Rejection reason" className={field} /><button className={btnGhost}>Reject</button></form>}
                 </div>)}

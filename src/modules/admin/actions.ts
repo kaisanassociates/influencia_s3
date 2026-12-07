@@ -235,11 +235,49 @@ export async function submitAdminPaymentProof(fd: FormData) {
     const transactionRef = input.transactionRef || null;
 
     const { data: registration, error } = await db().from("registrations")
-      .select("id,edition_id,status,scholarship_amount")
+      .select("id,edition_id,status,scholarship_amount,scholarship_reason")
       .eq("id", input.registrationId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!registration) throw new Error("invalid_input");
     if (["confirmed", "rejected", "cancelled"].includes(registration.status)) throw new Error("invalid_state");
+
+    let scholarshipAmount = Number(registration.scholarship_amount ?? 0);
+    let scholarshipReason = registration.scholarship_reason ?? "";
+    if (input.scholarship === "on") {
+      const parsedAmount = scholarshipAmountSchema.safeParse(input.scholarshipAmount ?? "");
+      if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
+      scholarshipAmount = parsedAmount.data;
+      const parsedReason = scholarshipReasonSchema.safeParse(input.scholarshipReason);
+      if (!parsedReason.success) throw new Error("invalid_scholarship_reason");
+      scholarshipReason = parsedReason.data;
+    } else {
+      scholarshipAmount = 0;
+      scholarshipReason = "";
+    }
+
+    let scholarshipPaymentId: string | null = null;
+    if (input.paymentId) {
+      const payment = await payRepo.getPayment(input.paymentId);
+      if (!payment || payment.registrationId !== registration.id || !["pending", "rejected"].includes(payment.status)) {
+        throw new Error("invalid_state");
+      }
+      scholarshipPaymentId = payment.id;
+    } else {
+      const livePayment = await payRepo.getLivePayment(registration.id);
+      if (livePayment && livePayment.status !== "rejected") throw new Error("payment_in_progress");
+    }
+
+    const previousScholarship = Number(registration.scholarship_amount ?? 0);
+    const previousReason = registration.scholarship_reason ?? "";
+    if (scholarshipAmount !== previousScholarship || scholarshipReason !== previousReason) {
+      scholarshipAmount = await payRepo.saveScholarship(
+        registration.id, scholarshipPaymentId, scholarshipAmount, scholarshipReason, a.adminId,
+      );
+      await audit(a.adminId, "registration.scholarship_updated", "registration", registration.id, null, {
+        scholarship_amount: scholarshipAmount,
+        scholarship_reason: scholarshipAmount > 0 ? scholarshipReason || null : null,
+      });
+    }
 
     const createAdminPaymentForMethod = async (code: string) => {
       const methods = await payRepo.listMethods(registration.edition_id);
@@ -247,13 +285,13 @@ export async function submitAdminPaymentProof(fd: FormData) {
       const now = new Date();
       if (!method || (method.deadline && now > new Date(method.deadline))) throw new Error("payment_method_unavailable");
       const fee = computeFee(method.feeAmount, method.discounts, method.currency, now);
-      const scholarship = applyScholarship(fee.final, Number(registration.scholarship_amount ?? 0));
+      const scholarship = applyScholarship(fee.final, scholarshipAmount);
       const discounts = [
         ...(fee.discountApplied ? [fee.discountApplied] : []),
         ...(scholarship.applied > 0 ? [{ label: "Scholarship award", type: "fixed", value: scholarship.applied }] : []),
       ];
       return payRepo.createPayment(
-        registration.id, method.code, scholarship.final, discounts, Number(registration.scholarship_amount ?? 0),
+        registration.id, method.code, scholarship.final, discounts, scholarshipAmount,
       );
     };
 
@@ -293,7 +331,7 @@ export async function submitAdminPaymentProof(fd: FormData) {
   });
 }
 export async function verifyPayment(fd: FormData) {
-  const id = text(fd, "paymentId"); const path = paymentActionBack(text(fd, "back"), id);
+  const id = text(fd, "verifyPaymentId") || text(fd, "paymentId"); const path = paymentActionBack(text(fd, "back"), id);
   await run(path, "Payment review and scholarship saved.", async () => {
     const a = await requirePermission("payments.verify");
     let scholarshipAmount = 0;

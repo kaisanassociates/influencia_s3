@@ -20,6 +20,7 @@ export interface PaymentRepository {
   getLivePayment(registrationId: string): Promise<PaymentRow | null>;
   getPayment(id: string): Promise<PaymentRow | null>;
   createPayment(registrationId: string, method: string, amount: number, discounts: unknown, scholarshipAmount: number): Promise<string>;
+  saveScholarship(registrationId: string, paymentId: string | null, scholarshipAmount: number, scholarshipReason: string, actor: string): Promise<number>;
   setGatewayOrder(paymentId: string, orderId: string): Promise<void>;
   submitProof(paymentId: string, txnRef: string | null, file: { bytes: Uint8Array; mime: string; ext: string } | null): Promise<void>;
   submitAdminProof(paymentId: string, txnRef: string | null, file: { bytes: Uint8Array; mime: string; ext: string }, actor: string): Promise<void>;
