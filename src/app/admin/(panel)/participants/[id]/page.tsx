@@ -191,8 +191,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </section>
 
       <Card title="Payments" className="mt-6">
-        {canPay && scholarshipAmount > 0 && <div className="mb-3 text-sm">
-          <p>Scholarship applied: <strong>{money(scholarshipAmount, pays[0]?.currency ?? "INR")}</strong></p>
+        {canPay && (scholarshipAmount > 0 || reg.scholarship_reason) && <div className="mb-3 text-sm">
+          {scholarshipAmount > 0 && <p>Scholarship applied: <strong>{money(scholarshipAmount, pays[0]?.currency ?? "INR")}</strong></p>}
           {reg.scholarship_reason && <p className="mt-1 text-charcoal/70">Reason: {reg.scholarship_reason}</p>}
         </div>}
         {canPay && scholarshipCreditDue > 0 && <p className="mb-3 text-sm text-crimson">Credit / refund due: <strong>{money(scholarshipCreditDue, pays[0]?.currency ?? "INR")}</strong>. This is not recorded as refunded until a refund is processed.</p>}

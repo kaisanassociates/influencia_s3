@@ -43,7 +43,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {payment.rejection_reason && <div className="text-red-700">Rejection reason: {payment.rejection_reason}</div>}
             <div><dt className="inline text-charcoal/60">Original total: </dt><dd className="inline">{money(paymentBaseDue(payment.fee_snapshot, Number(payment.amount)), payment.currency)}</dd></div>
             {scholarship > 0 && <div><dt className="inline text-charcoal/60">Scholarship: </dt><dd className="inline">{money(scholarship, payment.currency)}</dd></div>}
-            {scholarship > 0 && registration.scholarship_reason && <div><dt className="inline text-charcoal/60">Scholarship reason: </dt><dd className="inline">{registration.scholarship_reason}</dd></div>}
+            {registration.scholarship_reason && <div><dt className="inline text-charcoal/60">Scholarship reason: </dt><dd className="inline">{registration.scholarship_reason}</dd></div>}
             {creditDue > 0 && <div className="text-crimson"><dt className="inline">Credit / refund due: </dt><dd className="inline font-semibold">{money(creditDue, payment.currency)}</dd></div>}
             <div><dt className="inline text-charcoal/60">Created: </dt><dd className="inline">{when(payment.created_at)}</dd></div>
           </dl>

@@ -180,7 +180,7 @@ export async function adminVerifyPayment(a: Actor, id: string, scholarshipAmount
     after: {
       scholarship_amount: result.scholarshipAmount,
       scholarship_credit_due: result.creditDue,
-      scholarship_reason: result.scholarshipAmount > 0 ? scholarshipReason || null : null,
+      scholarship_reason: scholarshipReason || null,
     },
   });
   return result;

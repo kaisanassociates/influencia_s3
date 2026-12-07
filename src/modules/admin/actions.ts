@@ -249,7 +249,7 @@ export async function submitAdminPaymentProof(fd: FormData) {
       scholarshipAmount = parsedAmount.data;
       const parsedReason = scholarshipReasonSchema.safeParse(input.scholarshipReason);
       if (!parsedReason.success) throw new Error("invalid_scholarship_reason");
-      scholarshipReason = scholarshipAmount > 0 ? parsedReason.data : "";
+      scholarshipReason = parsedReason.data;
     } else {
       scholarshipAmount = 0;
       scholarshipReason = "";
@@ -275,7 +275,7 @@ export async function submitAdminPaymentProof(fd: FormData) {
       );
       await audit(a.adminId, "registration.scholarship_updated", "registration", registration.id, null, {
         scholarship_amount: scholarshipAmount,
-        scholarship_reason: scholarshipAmount > 0 ? scholarshipReason || null : null,
+        scholarship_reason: scholarshipReason || null,
       });
     }
 
@@ -342,7 +342,7 @@ export async function verifyPayment(fd: FormData) {
       scholarshipAmount = parsedAmount.data;
       const parsedReason = scholarshipReasonSchema.safeParse(text(fd, "scholarshipReason"));
       if (!parsedReason.success) throw new Error("invalid_scholarship_reason");
-      scholarshipReason = scholarshipAmount > 0 ? parsedReason.data : "";
+      scholarshipReason = parsedReason.data;
     }
     await adminVerifyPayment(actor(a), id, scholarshipAmount, scholarshipReason, payRepo);
   });

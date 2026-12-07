@@ -67,7 +67,7 @@ export function PaymentVerificationForm({
             <input
               name="scholarshipAmount"
               type="number"
-              min="0.01"
+              min="0"
               max="10000000"
               step="0.01"
               inputMode="decimal"
@@ -85,7 +85,7 @@ export function PaymentVerificationForm({
               maxLength={500}
               defaultValue={reason}
               onChange={(event) => setReason(event.target.value)}
-              disabled={!awarded || amountInput.trim() === ""}
+              disabled={!awarded}
               placeholder="Add a note about why this scholarship was awarded"
               className={`${field} mt-1`}
             />
