@@ -40,6 +40,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <div><dt className="inline text-charcoal/60">Method: </dt><dd className="inline">{payment.method_code}</dd></div>
             <div><dt className="inline text-charcoal/60">Payment amount: </dt><dd className="inline font-semibold">{money(Number(payment.amount), payment.currency)}</dd></div>
             <div><dt className="inline text-charcoal/60">Transaction reference: </dt><dd className="inline select-all">{payment.transaction_ref ?? "—"}</dd></div>
+            {payment.admin_remark && <div><dt className="inline text-charcoal/60">Payment remark: </dt><dd className="inline whitespace-pre-wrap">{payment.admin_remark}</dd></div>}
             {payment.rejection_reason && <div className="text-red-700">Rejection reason: {payment.rejection_reason}</div>}
             <div><dt className="inline text-charcoal/60">Original total: </dt><dd className="inline">{money(paymentBaseDue(payment.fee_snapshot, Number(payment.amount)), payment.currency)}</dd></div>
             {scholarship > 0 && <div><dt className="inline text-charcoal/60">Scholarship: </dt><dd className="inline">{money(scholarship, payment.currency)}</dd></div>}

@@ -68,11 +68,13 @@ describe("settings validation", () => {
   it("accepts optional transaction references for admin payment proof and rejects malformed values", () => {
     const registrationId = "123e4567-e89b-12d3-a456-426614174000";
     expect(adminPaymentProofSchema.parse({ registrationId, methodCode: "upi", transactionRef: "" }).transactionRef).toBe("");
+    expect(adminPaymentProofSchema.parse({ registrationId, adminRemark: "  Follow up next week  " }).adminRemark).toBe("Follow up next week");
     expect(adminPaymentProofSchema.parse({ registrationId, paymentId: registrationId, transactionRef: "TXN123" }).paymentId).toBe(registrationId);
     expect(adminPaymentProofSchema.parse({
       registrationId, scholarship: "on", scholarshipAmount: "1250.50", scholarshipReason: "Need-based support",
     }).scholarship).toBe("on");
     expect(adminPaymentProofSchema.parse({ registrationId, scholarship: "on", scholarshipAmount: "" }).scholarshipAmount).toBe("");
+    expect(adminPaymentProofSchema.safeParse({ registrationId, adminRemark: "x".repeat(501) }).success).toBe(false);
     expect(adminPaymentProofSchema.safeParse({ registrationId, transactionRef: "bad ref" }).success).toBe(false);
     expect(adminPaymentProofSchema.safeParse({ registrationId: "invalid" }).success).toBe(false);
   });

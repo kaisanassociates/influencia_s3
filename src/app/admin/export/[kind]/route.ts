@@ -28,11 +28,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
       csv = toCsv(["Edition", "Reference", "Name", "Email", "Mobile", "Organization", "City", "Category", "Registration status", "Payment status", "Registered at"],
         rows.map((r) => [r.event_editions?.code ?? "", r.reference, r.participants.full_name, r.participants.email, r.participants.mobile, r.participants.organization, r.participants.city, r.category, r.status, latestPayment(r)?.status ?? "", r.created_at]));
     } else if (kind === "payments") {
-      const { data, error } = await createAdminClient().from("payments").select("status,method_code,amount,currency,transaction_ref,verified_at,created_at,registrations!inner(reference,edition_id,participants(full_name)),refunds(amount)").eq("registrations.edition_id", edition.id).limit(10000);
+      const { data, error } = await createAdminClient().from("payments").select("status,method_code,amount,currency,transaction_ref,admin_remark,verified_at,created_at,registrations!inner(reference,edition_id,participants(full_name)),refunds(amount)").eq("registrations.edition_id", edition.id).limit(10000);
       if (error) throw error;
-      csv = toCsv(["Reference", "Name", "Method", "Status", "Amount", "Currency", "Refunded", "Transaction ref", "Verified at", "Created at"],
-        (data as unknown as { status: string; method_code: string; amount: number; currency: string; transaction_ref: string | null; verified_at: string | null; created_at: string; registrations: { reference: string; participants: { full_name: string } }; refunds: { amount: number }[] }[]).map((p) =>
-          [p.registrations.reference, p.registrations.participants.full_name, p.method_code, p.status, p.amount, String(p.currency).trim(), (p.refunds ?? []).reduce((s, r) => s + Number(r.amount), 0), p.transaction_ref, p.verified_at, p.created_at]));
+      csv = toCsv(["Reference", "Name", "Method", "Status", "Amount", "Currency", "Refunded", "Transaction ref", "Payment remark", "Verified at", "Created at"],
+        (data as unknown as { status: string; method_code: string; amount: number; currency: string; transaction_ref: string | null; admin_remark: string | null; verified_at: string | null; created_at: string; registrations: { reference: string; participants: { full_name: string } }; refunds: { amount: number }[] }[]).map((p) =>
+          [p.registrations.reference, p.registrations.participants.full_name, p.method_code, p.status, p.amount, String(p.currency).trim(), (p.refunds ?? []).reduce((s, r) => s + Number(r.amount), 0), p.transaction_ref, p.admin_remark, p.verified_at, p.created_at]));
     } else if (kind === "attendance") {
       const rows = await attendanceReport(edition.id);
       csv = toCsv(["Reference", "Name", "Email", "Mobile", "Organization", "Category", "Checked in", "Checked in at", "Method"],

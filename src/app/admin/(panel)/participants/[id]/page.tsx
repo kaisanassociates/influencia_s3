@@ -16,7 +16,7 @@ import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
 import { supabasePaymentRepository } from "@/modules/payments/repository";
 
 type Ev = { id: number; event_type: string; from_status: string | null; to_status: string | null; amount: number | null; created_at: string; data: Record<string, unknown> };
-type Pay = { id: string; status: string; method_code: string; amount: number; currency: string; transaction_ref: string | null; rejection_reason: string | null; fee_snapshot?: Record<string, unknown>; created_at: string;
+type Pay = { id: string; status: string; method_code: string; amount: number; currency: string; transaction_ref: string | null; admin_remark: string | null; rejection_reason: string | null; fee_snapshot?: Record<string, unknown>; created_at: string;
   payment_events?: Ev[]; payment_proofs?: { id: string; mime: string; uploaded_at: string }[]; refunds?: { id: string; amount: number; reason: string; created_at: string }[] };
 type CustomAnswer = { id: string; label: string; type: string; answer: unknown };
 
@@ -226,6 +226,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   ? "Keep the current payment method or choose a different one. Changing method creates a replacement payment with current settings."
                   : "The server recalculates the total using the selected method’s current settings."}
               </p>
+              <label className="block text-sm">Payment remark (optional)
+                <textarea name="adminRemark" maxLength={500} rows={3} defaultValue={paymentForAdminProof?.admin_remark ?? ""} className={`${field} mt-1`} />
+              </label>
               <label className="block text-sm">Payment proof (optional)
                 <input name="proof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className={`${field} mt-1`} />
               </label>

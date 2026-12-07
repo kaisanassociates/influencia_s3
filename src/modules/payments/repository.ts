@@ -61,7 +61,7 @@ export const supabasePaymentRepository: PaymentRepository = {
     }
     await rpc("submit_payment_proof", { p_payment: paymentId, p_txn_ref: txnRef, p_path: path, p_mime: file?.mime ?? null, p_size: file?.bytes.length ?? null });
   },
-  async submitAdminProof(paymentId, txnRef, file, actor) {
+  async submitAdminProof(paymentId, txnRef, file, actor, remark) {
     const payment = await this.getPayment(paymentId);
     if (!payment) throw new Error("payment_not_found");
     const storage = createAdminClient().storage.from(BUCKET);
@@ -74,6 +74,7 @@ export const supabasePaymentRepository: PaymentRepository = {
       await rpc("admin_submit_payment_proof", {
         p_payment: paymentId, p_actor: actor, p_txn_ref: txnRef,
         p_path: path, p_mime: file?.mime ?? null, p_size: file?.bytes.length ?? null,
+        p_admin_remark: remark,
       }, "admin_payment_proof_migration_missing");
     } catch (error) {
       if (path) {

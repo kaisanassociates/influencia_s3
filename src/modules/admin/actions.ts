@@ -322,10 +322,11 @@ export async function submitAdminPaymentProof(fd: FormData) {
       methodCode = input.methodCode;
     }
 
-    await payRepo.submitAdminProof(paymentId, transactionRef, file, a.adminId);
+    await payRepo.submitAdminProof(paymentId, transactionRef, file, a.adminId, input.adminRemark);
     await audit(a.adminId, file ? "payment.proof_submitted_by_admin" : "payment.saved_without_proof", "payment", paymentId, null, {
       registration_id: registration.id,
       transaction_ref: transactionRef,
+      admin_remark: input.adminRemark || null,
       method_code: methodCode,
       proof_mime: file?.mime ?? null,
       proof_size: file?.bytes.length ?? null,

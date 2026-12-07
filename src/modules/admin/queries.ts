@@ -126,6 +126,7 @@ export interface PaymentDetailRecord {
   currency: string;
   method_code: string;
   transaction_ref: string | null;
+  admin_remark: string | null;
   rejection_reason: string | null;
   fee_snapshot: Record<string, unknown>;
   created_at: string;
@@ -144,7 +145,7 @@ export interface PaymentDetailRecord {
 
 export async function paymentDetail(id: string): Promise<PaymentDetailRecord | null> {
   const query = db().from("payments");
-  const selection = "id,status,amount,currency,method_code,transaction_ref,rejection_reason,fee_snapshot,created_at,payment_events(id,event_type,to_status,created_at),payment_proofs(id,mime,uploaded_at),refunds(id,amount,reason,created_at)";
+  const selection = "id,status,amount,currency,method_code,transaction_ref,admin_remark,rejection_reason,fee_snapshot,created_at,payment_events(id,event_type,to_status,created_at),payment_proofs(id,mime,uploaded_at),refunds(id,amount,reason,created_at)";
   const { data, error } = await query.select(`${selection},registrations!inner(id,reference,scholarship_amount,scholarship_credit_amount,scholarship_reason,participants!inner(full_name))`)
     .eq("id", id).maybeSingle();
   if (!error) return data as unknown as PaymentDetailRecord | null;
