@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePageAccess } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { registrationDetail } from "@/modules/admin/queries";
-import { approveRegistration, changeRegistrationStatus, deleteParticipantPermanently, refundPayment, rejectPayment, removeRegistrationFromList, restoreRegistrationToList, reviewPayment, updateParticipant } from "@/modules/admin/actions";
+import { approveRegistration, changeRegistrationStatus, deleteParticipantPermanently, refundPayment, rejectPayment, removeRegistrationFromList, restoreRegistrationToList, reviewPayment, submitAdminPaymentProof, updateParticipant } from "@/modules/admin/actions";
 import { ProofButton } from "@/components/admin/ProofButton";
 import { WhatsAppLinkButton } from "@/components/admin/WhatsAppLinkButton";
 import { PaymentVerificationForm } from "@/components/admin/PaymentVerificationForm";
@@ -12,6 +12,7 @@ import { TEMPLATE_KEYS, TEMPLATE_LABELS, type NotificationKey, type TemplateKey 
 import { resendNotification } from "@/modules/ops/actions";
 import { paymentBaseDue } from "@/modules/payments/snapshot";
 import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
+import { supabasePaymentRepository } from "@/modules/payments/repository";
 
 type Ev = { id: number; event_type: string; from_status: string | null; to_status: string | null; amount: number | null; created_at: string; data: Record<string, unknown> };
 type Pay = { id: string; status: string; method_code: string; amount: number; currency: string; transaction_ref: string | null; rejection_reason: string | null; fee_snapshot?: Record<string, unknown>; created_at: string;
@@ -57,6 +58,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const canReview = can(a.role, "registrations.review"), canVerify = can(a.role, "payments.verify"), canRefund = can(a.role, "payments.refund");
   const scholarshipAmount = Number(reg.scholarship_amount ?? 0);
   const scholarshipCreditDue = Number(reg.scholarship_credit_amount ?? 0);
+  const canAcceptAdminPayment = !["confirmed", "rejected", "cancelled"].includes(reg.status);
+  const paymentForAdminProof = canVerify && canAcceptAdminPayment ? pays.find((payment) =>
+    ["pending", "rejected"].includes(payment.status) &&
+    (payment.status === "rejected" || (payment.payment_proofs?.length ?? 0) === 0),
+  ) : undefined;
+  const hasActivePayment = pays.some((payment) =>
+    ["pending", "proof_submitted", "under_verification", "verified", "partially_refunded"].includes(payment.status),
+  );
+  const canCreatePayment = canVerify && canAcceptAdminPayment && !paymentForAdminProof && !hasActivePayment;
+  const adminPaymentMethods = canCreatePayment
+    ? (await supabasePaymentRepository.listMethods(reg.edition_id)).filter((method) =>
+      !method.deadline || new Date() <= new Date(method.deadline),
+    )
+    : [];
   return (
     <>
       <PageTitle actions={<Badge value={reg.status} />}>{p.full_name} <span className="text-lg text-charcoal/60">· {reg.reference}</span></PageTitle>
@@ -174,6 +189,42 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {reg.scholarship_reason && <p className="mt-1 text-charcoal/70">Reason: {reg.scholarship_reason}</p>}
         </div>}
         {canPay && scholarshipCreditDue > 0 && <p className="mb-3 text-sm text-crimson">Credit / refund due: <strong>{money(scholarshipCreditDue, pays[0]?.currency ?? "INR")}</strong>. This is not recorded as refunded until a refund is processed.</p>}
+        {canVerify && (paymentForAdminProof || adminPaymentMethods.length > 0) && (
+          <form action={submitAdminPaymentProof} className="mb-5 space-y-3 rounded-xl border border-charcoal/10 bg-warm p-4">
+            <input type="hidden" name="registrationId" value={id} />
+            {paymentForAdminProof ? (
+              <>
+                <input type="hidden" name="paymentId" value={paymentForAdminProof.id} />
+                <h3 className="font-medium">Add payment proof</h3>
+                <p className="text-sm text-charcoal/70">{paymentForAdminProof.method_code} · {money(Number(paymentForAdminProof.amount), paymentForAdminProof.currency)}</p>
+              </>
+            ) : (
+              <>
+                <h3 className="font-medium">Create payment and add proof</h3>
+                <label className="block text-sm">Payment method
+                  <select name="methodCode" required className={`${field} mt-1`}>
+                    <option value="">Select a configured method</option>
+                    {adminPaymentMethods.map((method) => (
+                      <option key={method.code} value={method.code}>{method.label} · {method.currency}</option>
+                    ))}
+                  </select>
+                </label>
+                <p className="text-xs text-charcoal/60">Uses the selected method’s configured fee and discount, with this registration’s scholarship applied.</p>
+              </>
+            )}
+            <label className="block text-sm">Payment proof
+              <input name="proof" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" className={`${field} mt-1`} />
+            </label>
+            <label className="block text-sm">Transaction reference (optional)
+              <input name="transactionRef" maxLength={40} pattern="[A-Za-z0-9_/-]{6,40}" className={`${field} mt-1`} />
+            </label>
+            <p className="text-xs text-charcoal/60">Accepted: JPG, PNG, WebP, or PDF up to 5 MB. The submitted proof will appear below for review and verification.</p>
+            <button className={btn}>{paymentForAdminProof ? "Submit payment proof for review" : "Create payment and submit proof"}</button>
+          </form>
+        )}
+        {canCreatePayment && adminPaymentMethods.length === 0 && (
+          <p className="mb-5 text-sm text-charcoal/60">No enabled payment methods are configured for this edition, so a payment cannot be created here.</p>
+        )}
         {!canPay ? <ul className="text-sm">{(d.payments as { id: string; status: string }[]).map((x) => <li key={x.id}><Badge value={x.status} /></li>)}{d.payments.length === 0 && <li>No payment yet.</li>}</ul> :
           pays.length === 0 ? <p className="text-sm text-charcoal/60">No payment started.</p> :
           <div className="space-y-6">{pays.map((x) => (

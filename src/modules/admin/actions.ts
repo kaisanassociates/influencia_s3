@@ -9,10 +9,11 @@ import { notify } from "@/modules/notifications/service";
 import { registrationIdForPayment } from "@/modules/notifications/lookup";
 import { getAdmin, requirePermission } from "@/lib/auth";
 import { supabasePaymentRepository as payRepo } from "@/modules/payments/repository";
-import { computeFee } from "@/modules/payments/fees";
+import { applyScholarship, computeFee } from "@/modules/payments/fees";
+import { validateProof } from "@/modules/payments/upload";
 import { adminRecordRefund, adminRejectPayment, adminStartReview, adminVerifyPayment } from "@/modules/payments/service";
 import { normalizePhone } from "@/modules/registration/schemas";
-import { adminUserSchema, editionSettingsSchema, istToIso, participantDeletionSchema, participantEditSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "./schemas";
+import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, istToIso, participantDeletionSchema, participantEditSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "./schemas";
 import { proofSignedUrl } from "./queries";
 
 const db = () => createAdminClient();
@@ -217,6 +218,67 @@ const actor = (a: { adminId: string; role: import("@/lib/rbac").Role }) => ({ id
 export async function reviewPayment(fd: FormData) {
   const id = text(fd, "paymentId"); const path = paymentActionBack(text(fd, "back"), id);
   await run(path, "Review started.", async () => { const a = await requirePermission("payments.verify"); await adminStartReview(actor(a), id, payRepo); });
+}
+export async function submitAdminPaymentProof(fd: FormData) {
+  const registrationId = text(fd, "registrationId");
+  const path = /^[0-9a-f-]{36}$/i.test(registrationId) ? `/admin/participants/${registrationId}` : "/admin/participants";
+  await run(path, "Payment proof submitted for review.", async () => {
+    const a = await requirePermission("payments.verify");
+    const parsed = adminPaymentProofSchema.safeParse(Object.fromEntries(fd));
+    if (!parsed.success) throw new Error("invalid_input");
+    const input = parsed.data;
+    const uploaded = fd.get("proof");
+    if (!(uploaded instanceof File) || uploaded.size === 0) throw new Error("payment_proof_invalid");
+    const bytes = new Uint8Array(await uploaded.arrayBuffer());
+    const proof = validateProof(bytes);
+    if (!proof.ok) throw new Error("payment_proof_invalid");
+    const transactionRef = input.transactionRef || null;
+
+    const { data: registration, error } = await db().from("registrations")
+      .select("id,edition_id,status,scholarship_amount")
+      .eq("id", input.registrationId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!registration) throw new Error("invalid_input");
+    if (["confirmed", "rejected", "cancelled"].includes(registration.status)) throw new Error("invalid_state");
+
+    let paymentId = input.paymentId;
+    let methodCode = input.methodCode;
+    if (paymentId) {
+      const payment = await payRepo.getPayment(paymentId);
+      if (!payment || payment.registrationId !== registration.id || !["pending", "rejected"].includes(payment.status)) {
+        throw new Error("invalid_state");
+      }
+      methodCode = payment.method;
+    } else {
+      const livePayment = await payRepo.getLivePayment(registration.id);
+      if (livePayment && livePayment.status !== "rejected") throw new Error("payment_in_progress");
+      const methods = await payRepo.listMethods(registration.edition_id);
+      const method = methods.find((candidate) => candidate.code === input.methodCode);
+      const now = new Date();
+      if (!method || (method.deadline && now > new Date(method.deadline))) throw new Error("payment_method_unavailable");
+      const fee = computeFee(method.feeAmount, method.discounts, method.currency, now);
+      const scholarship = applyScholarship(fee.final, Number(registration.scholarship_amount ?? 0));
+      const discounts = [
+        ...(fee.discountApplied ? [fee.discountApplied] : []),
+        ...(scholarship.applied > 0 ? [{ label: "Scholarship award", type: "fixed", value: scholarship.applied }] : []),
+      ];
+      paymentId = await payRepo.createPayment(
+        registration.id, method.code, scholarship.final, discounts, Number(registration.scholarship_amount ?? 0),
+      );
+      methodCode = method.code;
+    }
+
+    await payRepo.submitAdminProof(paymentId, transactionRef, {
+      bytes, mime: proof.mime, ext: proof.ext,
+    }, a.adminId);
+    await audit(a.adminId, "payment.proof_submitted_by_admin", "payment", paymentId, null, {
+      registration_id: registration.id,
+      transaction_ref: transactionRef,
+      method_code: methodCode,
+      proof_mime: proof.mime,
+      proof_size: bytes.length,
+    });
+  });
 }
 export async function verifyPayment(fd: FormData) {
   const id = text(fd, "paymentId"); const path = paymentActionBack(text(fd, "back"), id);

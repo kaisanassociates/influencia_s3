@@ -36,6 +36,7 @@ function repo(methods: MethodSetting[] = [upi, rzp]) {
       payments.set(id, { id, registrationId: rid, status: "pending", amount, currency: "INR", method, gatewayOrderId: null, rejectionReason: null, transactionRef: null }); calls.push(`create:${method}:${amount}`); return id; },
     setGatewayOrder: async (id, o) => { payments.get(id)!.gatewayOrderId = o; },
     submitProof: async (id, ref, f) => { calls.push(`proof:${ref}:${f?.mime ?? "none"}`); payments.get(id)!.status = "proof_submitted"; },
+    submitAdminProof: async () => {},
     applyGateway: async (o, gp, a, s) => { calls.push(`gw:${o}:${gp}:${a}:${s}`); },
     recordWebhook: async (_p, id) => { if (r.webhooks.has(id)) return false; r.webhooks.add(id); return true; },
     startReview: async () => {}, verifyWithScholarship: async (id, _actor, scholarshipAmount, scholarshipReason) => {

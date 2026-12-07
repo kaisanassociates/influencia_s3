@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summarizePayments, summarizeRegistrations } from "@/modules/admin/stats";
 import { csvCell, toCsv } from "@/modules/admin/csv";
-import { adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, participantDeletionSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "@/modules/admin/schemas";
+import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, participantDeletionSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "@/modules/admin/schemas";
 import { can, PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/rbac";
 
 describe("dashboard stats", () => {
@@ -57,6 +57,13 @@ describe("settings validation", () => {
     expect(scholarshipReasonSchema.parse(undefined)).toBe("");
     expect(scholarshipReasonSchema.safeParse("no").success).toBe(false);
     expect(scholarshipReasonSchema.safeParse("A".repeat(501)).success).toBe(false);
+  });
+  it("accepts optional transaction references for admin payment proof and rejects malformed values", () => {
+    const registrationId = "123e4567-e89b-12d3-a456-426614174000";
+    expect(adminPaymentProofSchema.parse({ registrationId, methodCode: "upi", transactionRef: "" }).transactionRef).toBe("");
+    expect(adminPaymentProofSchema.parse({ registrationId, paymentId: registrationId, transactionRef: "TXN123" }).paymentId).toBe(registrationId);
+    expect(adminPaymentProofSchema.safeParse({ registrationId, transactionRef: "bad ref" }).success).toBe(false);
+    expect(adminPaymentProofSchema.safeParse({ registrationId: "invalid" }).success).toBe(false);
   });
 
   it("converts IST datetime-local to UTC and back", () => {

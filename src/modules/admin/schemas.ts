@@ -79,6 +79,16 @@ export const scholarshipReasonSchema = z.string().optional()
   .pipe(z.string().max(500))
   .refine((value) => value.length === 0 || value.length >= 3);
 
+export const adminPaymentProofSchema = z.object({
+  registrationId: z.string().uuid(),
+  paymentId: z.string().optional().transform((value) => (value ?? "").trim())
+    .refine((value) => value === "" || z.string().uuid().safeParse(value).success),
+  methodCode: z.string().optional().transform((value) => (value ?? "").trim())
+    .refine((value) => value === "" || /^[a-z0-9_]{1,40}$/.test(value)),
+  transactionRef: z.string().optional().transform((value) => (value ?? "").trim())
+    .refine((value) => value === "" || /^[A-Za-z0-9\-_/]{6,40}$/.test(value)),
+});
+
 export const registrationAnswerEditSchema = z.object({
   category: z.enum(ALL_CATEGORIES.map((category) => category.value) as [string, ...string[]]),
   previous_participation: z.enum(["yes", "no"]).transform((value) => value === "yes"),

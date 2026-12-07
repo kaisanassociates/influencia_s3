@@ -22,6 +22,7 @@ export interface PaymentRepository {
   createPayment(registrationId: string, method: string, amount: number, discounts: unknown, scholarshipAmount: number): Promise<string>;
   setGatewayOrder(paymentId: string, orderId: string): Promise<void>;
   submitProof(paymentId: string, txnRef: string | null, file: { bytes: Uint8Array; mime: string; ext: string } | null): Promise<void>;
+  submitAdminProof(paymentId: string, txnRef: string | null, file: { bytes: Uint8Array; mime: string; ext: string }, actor: string): Promise<void>;
   applyGateway(orderId: string, gatewayPaymentId: string, amount: number | null, source: string): Promise<void>;
   recordWebhook(provider: string, eventId: string, payload: unknown, signatureValid: boolean): Promise<boolean>;
   startReview(paymentId: string, actor: string): Promise<void>;

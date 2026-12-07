@@ -51,6 +51,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  experimental: {
+    serverActions: { bodySizeLimit: "6mb" },
+  },
   images: { remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/public-media/**" }] : [] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
