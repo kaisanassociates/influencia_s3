@@ -63,7 +63,7 @@ export function PaymentVerificationForm({
         />
         <label htmlFor={`scholarship-${paymentId}`} className="text-sm">Award scholarship</label>
         <div className={`col-span-2 space-y-3 ${awarded ? "" : "hidden peer-checked:block"}`}>
-          <label className="block text-sm">Scholarship amount ({currency})
+          <label className="block text-sm">Scholarship amount ({currency}, optional)
             <input
               name="scholarshipAmount"
               type="number"
@@ -76,6 +76,7 @@ export function PaymentVerificationForm({
               placeholder="0.00"
               className={`${field} mt-1`}
             />
+            <span className="mt-1 block text-xs text-charcoal/60">Leave blank for no scholarship discount.</span>
           </label>
           <label className="block text-sm">Scholarship remark (optional)
             <textarea
@@ -84,6 +85,7 @@ export function PaymentVerificationForm({
               maxLength={500}
               defaultValue={reason}
               onChange={(event) => setReason(event.target.value)}
+              disabled={!awarded || amountInput.trim() === ""}
               placeholder="Add a note about why this scholarship was awarded"
               className={`${field} mt-1`}
             />
@@ -95,7 +97,7 @@ export function PaymentVerificationForm({
         <p>Scholarship applied: {formatMoney(appliedScholarship, currency)}</p>
         <p>Balance after scholarship: <strong>{formatMoney(netDue, currency)}</strong></p>
       </div>
-      <button className={`${btn} disabled:opacity-50`} disabled={awarded && (!Number.isFinite(parsedAmount) || parsedAmount <= 0)}>
+      <button className={`${btn} disabled:opacity-50`} disabled={awarded && amountInput.trim() !== "" && (!Number.isFinite(parsedAmount) || parsedAmount <= 0)}>
         {alreadyVerified ? "Save scholarship adjustment" : "Save scholarship & verify payment"}
       </button>
     </form>

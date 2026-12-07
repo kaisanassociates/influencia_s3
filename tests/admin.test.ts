@@ -65,6 +65,7 @@ describe("settings validation", () => {
     expect(adminPaymentProofSchema.parse({
       registrationId, scholarship: "on", scholarshipAmount: "1250.50", scholarshipReason: "Need-based support",
     }).scholarship).toBe("on");
+    expect(adminPaymentProofSchema.parse({ registrationId, scholarship: "on", scholarshipAmount: "" }).scholarshipAmount).toBe("");
     expect(adminPaymentProofSchema.safeParse({ registrationId, transactionRef: "bad ref" }).success).toBe(false);
     expect(adminPaymentProofSchema.safeParse({ registrationId: "invalid" }).success).toBe(false);
   });

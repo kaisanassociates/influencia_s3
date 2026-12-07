@@ -244,12 +244,17 @@ export async function submitAdminPaymentProof(fd: FormData) {
     let scholarshipAmount = Number(registration.scholarship_amount ?? 0);
     let scholarshipReason = registration.scholarship_reason ?? "";
     if (input.scholarship === "on") {
-      const parsedAmount = scholarshipAmountSchema.safeParse(input.scholarshipAmount ?? "");
-      if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
-      scholarshipAmount = parsedAmount.data;
+      const rawAmount = input.scholarshipAmount?.trim() ?? "";
+      if (rawAmount) {
+        const parsedAmount = scholarshipAmountSchema.safeParse(rawAmount);
+        if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
+        scholarshipAmount = parsedAmount.data;
+      } else {
+        scholarshipAmount = 0;
+      }
       const parsedReason = scholarshipReasonSchema.safeParse(input.scholarshipReason);
       if (!parsedReason.success) throw new Error("invalid_scholarship_reason");
-      scholarshipReason = parsedReason.data;
+      scholarshipReason = scholarshipAmount > 0 ? parsedReason.data : "";
     } else {
       scholarshipAmount = 0;
       scholarshipReason = "";
@@ -337,12 +342,15 @@ export async function verifyPayment(fd: FormData) {
     let scholarshipAmount = 0;
     let scholarshipReason = "";
     if (text(fd, "scholarship") === "on") {
-      const parsedAmount = scholarshipAmountSchema.safeParse(text(fd, "scholarshipAmount"));
-      if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
-      scholarshipAmount = parsedAmount.data;
+      const rawAmount = text(fd, "scholarshipAmount").trim();
+      if (rawAmount) {
+        const parsedAmount = scholarshipAmountSchema.safeParse(rawAmount);
+        if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
+        scholarshipAmount = parsedAmount.data;
+      }
       const parsedReason = scholarshipReasonSchema.safeParse(text(fd, "scholarshipReason"));
       if (!parsedReason.success) throw new Error("invalid_scholarship_reason");
-      scholarshipReason = parsedReason.data;
+      scholarshipReason = scholarshipAmount > 0 ? parsedReason.data : "";
     }
     await adminVerifyPayment(actor(a), id, scholarshipAmount, scholarshipReason, payRepo);
   });

@@ -77,7 +77,7 @@ export function AdminPaymentMethodSelect({
         />
         <label htmlFor="admin-award-scholarship" className="text-sm">Award scholarship</label>
         <div className={`col-span-2 space-y-3 ${awarded ? "" : "hidden"}`}>
-          <label className="block text-sm">Scholarship amount ({scholarshipCurrency})
+          <label className="block text-sm">Scholarship amount ({scholarshipCurrency}, optional)
             <input
               name="scholarshipAmount"
               type="number"
@@ -85,13 +85,13 @@ export function AdminPaymentMethodSelect({
               max="10000000"
               step="0.01"
               inputMode="decimal"
-              required={awarded}
               disabled={!awarded}
               value={amountInput}
               onChange={(event) => setAmountInput(event.target.value)}
               placeholder="0.00"
               className={`${field} mt-1`}
             />
+            <span className="mt-1 block text-xs text-charcoal/60">Leave blank for no scholarship discount.</span>
           </label>
           <label className="block text-sm">Scholarship remark (optional)
             <textarea
@@ -99,7 +99,7 @@ export function AdminPaymentMethodSelect({
               rows={3}
               maxLength={500}
               defaultValue={scholarshipReason ?? ""}
-              disabled={!awarded}
+              disabled={!awarded || amountInput.trim() === ""}
               placeholder="Add a note about why this scholarship was awarded"
               className={`${field} mt-1`}
             />
