@@ -74,6 +74,12 @@ export const scholarshipAmountSchema = z.string().trim()
   .transform(Number)
   .pipe(z.number().finite().gt(0).max(10_000_000));
 
+export const optionalScholarshipAmountSchema = z.string().trim().pipe(z.union([
+  z.literal("").transform(() => 0),
+  z.string().regex(/^0(?:\.0{1,2})?$/).transform(() => 0),
+  scholarshipAmountSchema,
+]));
+
 export const scholarshipReasonSchema = z.string().optional()
   .transform((value) => clean(value ?? "").trim())
   .pipe(z.string().max(500))

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summarizePayments, summarizeRegistrations } from "@/modules/admin/stats";
 import { csvCell, toCsv } from "@/modules/admin/csv";
-import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, participantDeletionSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "@/modules/admin/schemas";
+import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, optionalScholarshipAmountSchema, participantDeletionSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "@/modules/admin/schemas";
 import { can, PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/rbac";
 
 describe("dashboard stats", () => {
@@ -50,6 +50,13 @@ describe("settings validation", () => {
     for (const amount of ["", "0", "-1", "1.999", "10000001"]) {
       expect(scholarshipAmountSchema.safeParse(amount).success).toBe(false);
     }
+  });
+  it("treats a blank or zero optional scholarship amount as no discount", () => {
+    for (const amount of ["", "0", "0.0", "0.00"]) {
+      expect(optionalScholarshipAmountSchema.parse(amount)).toBe(0);
+    }
+    expect(optionalScholarshipAmountSchema.parse("1250.50")).toBe(1250.5);
+    expect(optionalScholarshipAmountSchema.safeParse("1.999").success).toBe(false);
   });
   it("allows an omitted scholarship remark and validates one when provided", () => {
     expect(scholarshipReasonSchema.parse("Need-based support")).toBe("Need-based support");

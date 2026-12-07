@@ -13,7 +13,7 @@ import { applyScholarship, computeFee } from "@/modules/payments/fees";
 import { validateProof } from "@/modules/payments/upload";
 import { adminRecordRefund, adminRejectPayment, adminStartReview, adminVerifyPayment } from "@/modules/payments/service";
 import { normalizePhone } from "@/modules/registration/schemas";
-import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, istToIso, participantDeletionSchema, participantEditSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "./schemas";
+import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, istToIso, optionalScholarshipAmountSchema, participantDeletionSchema, participantEditSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipReasonSchema } from "./schemas";
 import { proofSignedUrl } from "./queries";
 
 const db = () => createAdminClient();
@@ -244,14 +244,9 @@ export async function submitAdminPaymentProof(fd: FormData) {
     let scholarshipAmount = Number(registration.scholarship_amount ?? 0);
     let scholarshipReason = registration.scholarship_reason ?? "";
     if (input.scholarship === "on") {
-      const rawAmount = input.scholarshipAmount?.trim() ?? "";
-      if (rawAmount) {
-        const parsedAmount = scholarshipAmountSchema.safeParse(rawAmount);
-        if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
-        scholarshipAmount = parsedAmount.data;
-      } else {
-        scholarshipAmount = 0;
-      }
+      const parsedAmount = optionalScholarshipAmountSchema.safeParse(input.scholarshipAmount ?? "");
+      if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
+      scholarshipAmount = parsedAmount.data;
       const parsedReason = scholarshipReasonSchema.safeParse(input.scholarshipReason);
       if (!parsedReason.success) throw new Error("invalid_scholarship_reason");
       scholarshipReason = scholarshipAmount > 0 ? parsedReason.data : "";
@@ -342,12 +337,9 @@ export async function verifyPayment(fd: FormData) {
     let scholarshipAmount = 0;
     let scholarshipReason = "";
     if (text(fd, "scholarship") === "on") {
-      const rawAmount = text(fd, "scholarshipAmount").trim();
-      if (rawAmount) {
-        const parsedAmount = scholarshipAmountSchema.safeParse(rawAmount);
-        if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
-        scholarshipAmount = parsedAmount.data;
-      }
+      const parsedAmount = optionalScholarshipAmountSchema.safeParse(text(fd, "scholarshipAmount"));
+      if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
+      scholarshipAmount = parsedAmount.data;
       const parsedReason = scholarshipReasonSchema.safeParse(text(fd, "scholarshipReason"));
       if (!parsedReason.success) throw new Error("invalid_scholarship_reason");
       scholarshipReason = scholarshipAmount > 0 ? parsedReason.data : "";
