@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summarizePayments, summarizeRegistrations } from "@/modules/admin/stats";
 import { csvCell, toCsv } from "@/modules/admin/csv";
-import { adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, participantDeletionSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema } from "@/modules/admin/schemas";
+import { adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, participantDeletionSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "@/modules/admin/schemas";
 import { can, PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/rbac";
 
 describe("dashboard stats", () => {
@@ -50,6 +50,13 @@ describe("settings validation", () => {
     for (const amount of ["", "0", "-1", "1.999", "10000001"]) {
       expect(scholarshipAmountSchema.safeParse(amount).success).toBe(false);
     }
+  });
+  it("allows an omitted scholarship remark and validates one when provided", () => {
+    expect(scholarshipReasonSchema.parse("Need-based support")).toBe("Need-based support");
+    expect(scholarshipReasonSchema.parse("")).toBe("");
+    expect(scholarshipReasonSchema.parse(undefined)).toBe("");
+    expect(scholarshipReasonSchema.safeParse("no").success).toBe(false);
+    expect(scholarshipReasonSchema.safeParse("A".repeat(501)).success).toBe(false);
   });
 
   it("converts IST datetime-local to UTC and back", () => {

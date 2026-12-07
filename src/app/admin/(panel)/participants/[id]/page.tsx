@@ -169,7 +169,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </section>
 
       <Card title="Payments" className="mt-6">
-        {canPay && scholarshipAmount > 0 && <p className="mb-3 text-sm">Scholarship applied: <strong>{money(scholarshipAmount, pays[0]?.currency ?? "INR")}</strong></p>}
+        {canPay && scholarshipAmount > 0 && <div className="mb-3 text-sm">
+          <p>Scholarship applied: <strong>{money(scholarshipAmount, pays[0]?.currency ?? "INR")}</strong></p>
+          {reg.scholarship_reason && <p className="mt-1 text-charcoal/70">Reason: {reg.scholarship_reason}</p>}
+        </div>}
         {canPay && scholarshipCreditDue > 0 && <p className="mb-3 text-sm text-crimson">Credit / refund due: <strong>{money(scholarshipCreditDue, pays[0]?.currency ?? "INR")}</strong>. This is not recorded as refunded until a refund is processed.</p>}
         {!canPay ? <ul className="text-sm">{(d.payments as { id: string; status: string }[]).map((x) => <li key={x.id}><Badge value={x.status} /></li>)}{d.payments.length === 0 && <li>No payment yet.</li>}</ul> :
           pays.length === 0 ? <p className="text-sm text-charcoal/60">No payment started.</p> :
@@ -187,7 +190,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                       {x.status === "proof_submitted" && <form action={reviewPayment}><input type="hidden" name="paymentId" value={x.id} /><input type="hidden" name="back" value={back} /><button className={btnGhost}>Start review</button></form>}
                     </div>}
                     <PaymentVerificationForm paymentId={x.id} back={back} baseAmount={paymentBaseDue(x.fee_snapshot, Number(x.amount))}
-                      scholarshipAmount={scholarshipAmount} currency={x.currency} alreadyVerified={["verified", "partially_refunded"].includes(x.status)} />
+                      scholarshipAmount={scholarshipAmount} scholarshipReason={reg.scholarship_reason ?? null}
+                      currency={x.currency} alreadyVerified={["verified", "partially_refunded"].includes(x.status)} />
                   </div>
                   {adminCanReject(x.status) && <form action={rejectPayment} className="flex gap-2"><input type="hidden" name="paymentId" value={x.id} /><input type="hidden" name="back" value={back} /><input name="reason" required minLength={3} placeholder="Rejection reason" className={field} /><button className={btnGhost}>Reject</button></form>}
                 </div>)}

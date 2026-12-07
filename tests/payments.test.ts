@@ -38,8 +38,8 @@ function repo(methods: MethodSetting[] = [upi, rzp]) {
     submitProof: async (id, ref, f) => { calls.push(`proof:${ref}:${f?.mime ?? "none"}`); payments.get(id)!.status = "proof_submitted"; },
     applyGateway: async (o, gp, a, s) => { calls.push(`gw:${o}:${gp}:${a}:${s}`); },
     recordWebhook: async (_p, id) => { if (r.webhooks.has(id)) return false; r.webhooks.add(id); return true; },
-    startReview: async () => {}, verifyWithScholarship: async (id, _actor, scholarshipAmount) => {
-      calls.push(`verify:${id}:${scholarshipAmount}`);
+    startReview: async () => {}, verifyWithScholarship: async (id, _actor, scholarshipAmount, scholarshipReason) => {
+      calls.push(`verify:${id}:${scholarshipAmount}:${scholarshipReason}`);
       return { scholarshipAmount, creditDue: scholarshipAmount > 0 ? 125 : 0, verifiedNow: true };
     }, reject: async (id, _a, why) => { calls.push(`reject:${id}:${why}`); },
     refund: async (id, _a, amt) => { calls.push(`refund:${id}:${amt}`); }, audit: async (e) => { calls.push(`audit:${e.action}`); audits.push(e); },
@@ -250,19 +250,24 @@ describe("admin permissions", () => {
   const reg = { id: "a1", role: "registration_admin" as const }, fin = { id: "f1", role: "finance_admin" as const }, sup = { id: "s1", role: "super_admin" as const };
   it("registration admin cannot verify, reject or refund", async () => {
     const p = repo();
-    await expect(adminVerifyPayment(reg, "p1", 0, p)).rejects.toBeInstanceOf(PermissionError);
+    await expect(adminVerifyPayment(reg, "p1", 0, "", p)).rejects.toBeInstanceOf(PermissionError);
     await expect(adminRejectPayment(reg, "p1", "reason here", p)).rejects.toBeInstanceOf(PermissionError);
     await expect(adminRecordRefund(reg, "p1", 10, "x", p)).rejects.toBeInstanceOf(PermissionError);
     expect(p.calls).toEqual([]);
   });
   it("finance admin can verify, reject (with reason) and refund, each audited", async () => {
     const p = repo();
-    await adminVerifyPayment(fin, "p1", 250, p); await adminRejectPayment(fin, "p2", "UTR not found", p); await adminRecordRefund(fin, "p1", 100, "dup", p);
-    expect(p.calls).toEqual(["verify:p1:250", "audit:payment.verified", "reject:p2:UTR not found", "audit:payment.rejected", "refund:p1:100", "audit:payment.refund_recorded"]);
-    expect(p.audits[0].after).toEqual({ scholarship_amount: 250, scholarship_credit_due: 125 });
+    await adminVerifyPayment(fin, "p1", 250, "Need-based scholarship", p); await adminRejectPayment(fin, "p2", "UTR not found", p); await adminRecordRefund(fin, "p1", 100, "dup", p);
+    expect(p.calls).toEqual(["verify:p1:250:Need-based scholarship", "audit:payment.verified", "reject:p2:UTR not found", "audit:payment.rejected", "refund:p1:100", "audit:payment.refund_recorded"]);
+    expect(p.audits[0].after).toEqual({ scholarship_amount: 250, scholarship_credit_due: 125, scholarship_reason: "Need-based scholarship" });
     await expect(adminRejectPayment(fin, "p2", " ", p)).rejects.toThrow("reason_required");
   });
-  it("super admin can verify", async () => { const p = repo(); await adminVerifyPayment(sup, "p1", 0, p); expect(p.calls[0]).toBe("verify:p1:0"); });
+  it("super admin can verify", async () => { const p = repo(); await adminVerifyPayment(sup, "p1", 0, "", p); expect(p.calls[0]).toBe("verify:p1:0:"); });
+  it("finance admin can award a scholarship without an optional remark", async () => {
+    const p = repo();
+    await adminVerifyPayment(fin, "p1", 250, "", p);
+    expect(p.audits[0].after).toEqual({ scholarship_amount: 250, scholarship_credit_due: 125, scholarship_reason: null });
+  });
 });
 
 import { adminCanReject, adminCanVerify, isOfflineMethod } from "@/modules/payments/rules";

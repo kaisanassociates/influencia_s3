@@ -74,6 +74,11 @@ export const scholarshipAmountSchema = z.string().trim()
   .transform(Number)
   .pipe(z.number().finite().gt(0).max(10_000_000));
 
+export const scholarshipReasonSchema = z.string().optional()
+  .transform((value) => clean(value ?? "").trim())
+  .pipe(z.string().max(500))
+  .refine((value) => value.length === 0 || value.length >= 3);
+
 export const registrationAnswerEditSchema = z.object({
   category: z.enum(ALL_CATEGORIES.map((category) => category.value) as [string, ...string[]]),
   previous_participation: z.enum(["yes", "no"]).transform((value) => value === "yes"),

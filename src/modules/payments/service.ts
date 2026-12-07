@@ -25,7 +25,7 @@ export interface PaymentRepository {
   applyGateway(orderId: string, gatewayPaymentId: string, amount: number | null, source: string): Promise<void>;
   recordWebhook(provider: string, eventId: string, payload: unknown, signatureValid: boolean): Promise<boolean>;
   startReview(paymentId: string, actor: string): Promise<void>;
-  verifyWithScholarship(paymentId: string, actor: string, scholarshipAmount: number): Promise<{ scholarshipAmount: number; creditDue: number; verifiedNow: boolean }>;
+  verifyWithScholarship(paymentId: string, actor: string, scholarshipAmount: number, scholarshipReason: string): Promise<{ scholarshipAmount: number; creditDue: number; verifiedNow: boolean }>;
   reject(paymentId: string, actor: string, reason: string): Promise<void>;
   refund(paymentId: string, actor: string, amount: number, reason: string): Promise<void>;
   audit(entry: AuditEntry): Promise<void>;
@@ -167,15 +167,19 @@ function need(a: Actor, p: Permission) { if (!can(a.role, p)) throw new Permissi
 export async function adminStartReview(a: Actor, id: string, pay: PaymentRepository) {
   need(a, "payments.verify"); await pay.startReview(id, a.id); await pay.audit({ actor: a.id, action: "payment.review_started", entityType: "payment", entityId: id });
 }
-export async function adminVerifyPayment(a: Actor, id: string, scholarshipAmount: number, pay: PaymentRepository) {
+export async function adminVerifyPayment(a: Actor, id: string, scholarshipAmount: number, scholarshipReason: string, pay: PaymentRepository) {
   need(a, "payments.verify");
-  const result = await pay.verifyWithScholarship(id, a.id, scholarshipAmount);
+  const result = await pay.verifyWithScholarship(id, a.id, scholarshipAmount, scholarshipReason);
   await pay.audit({
     actor: a.id,
     action: result.verifiedNow ? "payment.verified" : "payment.scholarship_adjusted",
     entityType: "payment",
     entityId: id,
-    after: { scholarship_amount: result.scholarshipAmount, scholarship_credit_due: result.creditDue },
+    after: {
+      scholarship_amount: result.scholarshipAmount,
+      scholarship_credit_due: result.creditDue,
+      scholarship_reason: result.scholarshipAmount > 0 ? scholarshipReason || null : null,
+    },
   });
   return result;
 }

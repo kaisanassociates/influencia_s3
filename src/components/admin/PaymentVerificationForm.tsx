@@ -10,6 +10,7 @@ export function PaymentVerificationForm({
   back,
   baseAmount,
   scholarshipAmount,
+  scholarshipReason,
   currency,
   alreadyVerified = false,
 }: {
@@ -17,11 +18,13 @@ export function PaymentVerificationForm({
   back: string;
   baseAmount: number;
   scholarshipAmount: number;
+  scholarshipReason: string | null;
   currency: string;
   alreadyVerified?: boolean;
 }) {
   const [awarded, setAwarded] = useState(scholarshipAmount > 0);
   const [amountInput, setAmountInput] = useState(scholarshipAmount > 0 ? String(scholarshipAmount) : "");
+  const [reason, setReason] = useState(scholarshipReason ?? "");
   const parsedAmount = Number(amountInput);
   const requestedScholarship = awarded && Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : 0;
   const appliedScholarship = Math.min(baseAmount, requestedScholarship);
@@ -48,6 +51,18 @@ export function PaymentVerificationForm({
           disabled={!awarded}
           onChange={(event) => setAmountInput(event.target.value)}
           placeholder="0.00"
+          className={`${field} mt-1`}
+        />
+      </label>
+      <label className="block text-sm">Scholarship remark (optional)
+        <textarea
+          name="scholarshipReason"
+          rows={3}
+          maxLength={500}
+          disabled={!awarded}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          placeholder="Add a note about why this scholarship was awarded"
           className={`${field} mt-1`}
         />
       </label>

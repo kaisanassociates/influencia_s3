@@ -59,10 +59,10 @@ export const supabasePaymentRepository: PaymentRepository = {
     throw new Error(error.message);
   },
   async startReview(id, actor) { await rpc("start_payment_review", { p_payment: id, p_actor: actor }); },
-  async verifyWithScholarship(id, actor, scholarshipAmount) {
-    const data = await rpc("verify_payment_with_scholarship", {
-      p_payment: id, p_actor: actor, p_scholarship_amount: scholarshipAmount,
-    }, "scholarship_payment_migration_missing");
+  async verifyWithScholarship(id, actor, scholarshipAmount, scholarshipReason) {
+    const data = await rpc("admin_verify_payment_with_scholarship", {
+      p_payment: id, p_actor: actor, p_scholarship_amount: scholarshipAmount, p_scholarship_reason: scholarshipReason,
+    }, "scholarship_reason_migration_missing");
     if (typeof data !== "object" || data === null || Array.isArray(data)) throw new Error("invalid_scholarship_verification_result");
     const result = data as Record<string, unknown>;
     const applied = Number(result.scholarship_amount), creditDue = Number(result.credit_due);

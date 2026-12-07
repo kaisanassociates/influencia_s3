@@ -137,6 +137,7 @@ export interface PaymentDetailRecord {
     reference: string;
     scholarship_amount: number | string;
     scholarship_credit_amount: number | string;
+    scholarship_reason: string | null;
     participants: { full_name: string };
   };
 }
@@ -144,14 +145,14 @@ export interface PaymentDetailRecord {
 export async function paymentDetail(id: string): Promise<PaymentDetailRecord | null> {
   const query = db().from("payments");
   const selection = "id,status,amount,currency,method_code,transaction_ref,rejection_reason,fee_snapshot,created_at,payment_events(id,event_type,to_status,created_at),payment_proofs(id,mime,uploaded_at),refunds(id,amount,reason,created_at)";
-  const { data, error } = await query.select(`${selection},registrations!inner(id,reference,scholarship_amount,scholarship_credit_amount,participants!inner(full_name))`)
+  const { data, error } = await query.select(`${selection},registrations!inner(id,reference,scholarship_amount,scholarship_credit_amount,scholarship_reason,participants!inner(full_name))`)
     .eq("id", id).maybeSingle();
   if (!error) return data as unknown as PaymentDetailRecord | null;
   const missingCreditColumn = ["42703", "PGRST204"].includes(error.code) && error.message.includes("scholarship_credit_amount");
   if (!missingCreditColumn) throw error;
 
   const fallback = await db().from("payments")
-    .select(`${selection},registrations!inner(id,reference,scholarship_amount,participants!inner(full_name))`)
+    .select(`${selection},registrations!inner(id,reference,scholarship_amount,scholarship_reason,participants!inner(full_name))`)
     .eq("id", id).maybeSingle();
   if (fallback.error) throw fallback.error;
   if (!fallback.data) return null;

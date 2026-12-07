@@ -12,7 +12,7 @@ import { supabasePaymentRepository as payRepo } from "@/modules/payments/reposit
 import { computeFee } from "@/modules/payments/fees";
 import { adminRecordRefund, adminRejectPayment, adminStartReview, adminVerifyPayment } from "@/modules/payments/service";
 import { normalizePhone } from "@/modules/registration/schemas";
-import { adminUserSchema, editionSettingsSchema, istToIso, participantDeletionSchema, participantEditSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema } from "./schemas";
+import { adminUserSchema, editionSettingsSchema, istToIso, participantDeletionSchema, participantEditSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "./schemas";
 import { proofSignedUrl } from "./queries";
 
 const db = () => createAdminClient();
@@ -223,12 +223,16 @@ export async function verifyPayment(fd: FormData) {
   await run(path, "Payment review and scholarship saved.", async () => {
     const a = await requirePermission("payments.verify");
     let scholarshipAmount = 0;
+    let scholarshipReason = "";
     if (text(fd, "scholarship") === "on") {
       const parsedAmount = scholarshipAmountSchema.safeParse(text(fd, "scholarshipAmount"));
       if (!parsedAmount.success) throw new Error("invalid_scholarship_amount");
       scholarshipAmount = parsedAmount.data;
+      const parsedReason = scholarshipReasonSchema.safeParse(text(fd, "scholarshipReason"));
+      if (!parsedReason.success) throw new Error("invalid_scholarship_reason");
+      scholarshipReason = parsedReason.data;
     }
-    await adminVerifyPayment(actor(a), id, scholarshipAmount, payRepo);
+    await adminVerifyPayment(actor(a), id, scholarshipAmount, scholarshipReason, payRepo);
   });
 }
 export async function rejectPayment(fd: FormData) {
