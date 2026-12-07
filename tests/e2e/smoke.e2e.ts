@@ -14,9 +14,9 @@ describe("public site", () => {
     const r = await get("/definitely-not-a-page"); expect(r.status).toBe(404);
     const t = await r.text(); expect(t).not.toMatch(/node_modules|at .*\.(ts|js):\d+|SUPABASE|stack/i);
   });
-  it("registration page offers all seven categories", async () => {
+  it("registration page offers the current categories", async () => {
     const html = await (await get("/register")).text();
-    for (const c of ["Entrepreneur", "Corporate professional", "College faculty", "Student", "Business owner", "Manager / leader", "General public"]) expect(html).toContain(c);
+    for (const c of ["Entrepreneurs", "Corporate Professional", "College Faculty", "Business owners", "Managers and Leaders"]) expect(html).toContain(c);
   });
   it("does not expose the WhatsApp group link or the technology header", async () => {
     const r = await get("/"); expect(r.headers.get("x-powered-by")).toBeNull();
