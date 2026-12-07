@@ -202,7 +202,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {paymentForAdminProof && <input type="hidden" name="paymentId" value={paymentForAdminProof.id} />}
             <input type="hidden" name="back" value={back} />
             <h3 className="font-medium">{canSubmitAdminProof
-              ? paymentForAdminProof ? "Add payment proof and scholarship" : "Create payment, add proof, and scholarship"
+              ? paymentForAdminProof ? "Add optional payment proof and scholarship" : "Create payment, add optional proof, and scholarship"
               : "Scholarship and payment review"}</h3>
             <AdminPaymentMethodSelect
               methods={adminPaymentMethods.map(({ code, label, currency, feeAmount, discounts }) =>
@@ -226,14 +226,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   ? "Keep the current payment method or choose a different one. Changing method creates a replacement payment with current settings."
                   : "The server recalculates the total using the selected method’s current settings."}
               </p>
-              <label className="block text-sm">Payment proof
-                <input name="proof" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" className={`${field} mt-1`} />
+              <label className="block text-sm">Payment proof (optional)
+                <input name="proof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className={`${field} mt-1`} />
               </label>
               <label className="block text-sm">Transaction reference (optional)
                 <input name="transactionRef" maxLength={40} pattern="[A-Za-z0-9_/-]{6,40}" className={`${field} mt-1`} />
               </label>
-              <p className="text-xs text-charcoal/60">Accepted: JPG, PNG, WebP, or PDF up to 5 MB. The submitted proof will appear below for review and verification.</p>
-              <button className={btn}>{paymentForAdminProof ? "Submit payment proof for review" : "Create payment and submit proof"}</button>
+              <p className="text-xs text-charcoal/60">Proof is optional. Without a file, the payment stays pending; you can add proof later to submit it for review. Accepted formats: JPG, PNG, WebP, or PDF up to 5 MB.</p>
+              <button className={btn}>{paymentForAdminProof ? "Save payment details" : "Create payment"}</button>
             </>}
           </form>
         )}

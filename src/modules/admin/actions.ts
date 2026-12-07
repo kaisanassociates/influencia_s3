@@ -222,16 +222,20 @@ export async function reviewPayment(fd: FormData) {
 export async function submitAdminPaymentProof(fd: FormData) {
   const registrationId = text(fd, "registrationId");
   const path = /^[0-9a-f-]{36}$/i.test(registrationId) ? `/admin/participants/${registrationId}` : "/admin/participants";
-  await run(path, "Payment proof submitted for review.", async () => {
+  await run(path, "Payment saved.", async () => {
     const a = await requirePermission("payments.verify");
     const parsed = adminPaymentProofSchema.safeParse(Object.fromEntries(fd));
     if (!parsed.success) throw new Error("invalid_input");
     const input = parsed.data;
     const uploaded = fd.get("proof");
-    if (!(uploaded instanceof File) || uploaded.size === 0) throw new Error("payment_proof_invalid");
-    const bytes = new Uint8Array(await uploaded.arrayBuffer());
-    const proof = validateProof(bytes);
-    if (!proof.ok) throw new Error("payment_proof_invalid");
+    let file: { bytes: Uint8Array; mime: string; ext: string } | null = null;
+    if (uploaded !== null && !(uploaded instanceof File)) throw new Error("payment_proof_invalid");
+    if (uploaded instanceof File && uploaded.size > 0) {
+      const bytes = new Uint8Array(await uploaded.arrayBuffer());
+      const proof = validateProof(bytes);
+      if (!proof.ok) throw new Error("payment_proof_invalid");
+      file = { bytes, mime: proof.mime, ext: proof.ext };
+    }
     const transactionRef = input.transactionRef || null;
 
     const { data: registration, error } = await db().from("registrations")
@@ -318,15 +322,13 @@ export async function submitAdminPaymentProof(fd: FormData) {
       methodCode = input.methodCode;
     }
 
-    await payRepo.submitAdminProof(paymentId, transactionRef, {
-      bytes, mime: proof.mime, ext: proof.ext,
-    }, a.adminId);
-    await audit(a.adminId, "payment.proof_submitted_by_admin", "payment", paymentId, null, {
+    await payRepo.submitAdminProof(paymentId, transactionRef, file, a.adminId);
+    await audit(a.adminId, file ? "payment.proof_submitted_by_admin" : "payment.saved_without_proof", "payment", paymentId, null, {
       registration_id: registration.id,
       transaction_ref: transactionRef,
       method_code: methodCode,
-      proof_mime: proof.mime,
-      proof_size: bytes.length,
+      proof_mime: file?.mime ?? null,
+      proof_size: file?.bytes.length ?? null,
     });
   });
 }

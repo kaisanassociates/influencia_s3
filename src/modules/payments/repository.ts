@@ -64,18 +64,22 @@ export const supabasePaymentRepository: PaymentRepository = {
   async submitAdminProof(paymentId, txnRef, file, actor) {
     const payment = await this.getPayment(paymentId);
     if (!payment) throw new Error("payment_not_found");
-    const path = `${payment.registrationId}/${crypto.randomUUID()}.${file.ext}`;
     const storage = createAdminClient().storage.from(BUCKET);
-    const { error: uploadError } = await storage.upload(path, file.bytes, { contentType: file.mime, upsert: false });
-    if (uploadError) throw new Error(uploadError.message);
+    const path = file ? `${payment.registrationId}/${crypto.randomUUID()}.${file.ext}` : null;
+    if (file && path) {
+      const { error: uploadError } = await storage.upload(path, file.bytes, { contentType: file.mime, upsert: false });
+      if (uploadError) throw new Error(uploadError.message);
+    }
     try {
       await rpc("admin_submit_payment_proof", {
         p_payment: paymentId, p_actor: actor, p_txn_ref: txnRef,
-        p_path: path, p_mime: file.mime, p_size: file.bytes.length,
+        p_path: path, p_mime: file?.mime ?? null, p_size: file?.bytes.length ?? null,
       }, "admin_payment_proof_migration_missing");
     } catch (error) {
-      const { error: removeError } = await storage.remove([path]);
-      if (removeError) throw new Error("payment_proof_cleanup_failed");
+      if (path) {
+        const { error: removeError } = await storage.remove([path]);
+        if (removeError) throw new Error("payment_proof_cleanup_failed");
+      }
       throw error;
     }
   },
