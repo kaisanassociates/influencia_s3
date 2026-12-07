@@ -6,6 +6,7 @@ import { approveRegistration, changeRegistrationStatus, deleteParticipantPermane
 import { ProofButton } from "@/components/admin/ProofButton";
 import { WhatsAppLinkButton } from "@/components/admin/WhatsAppLinkButton";
 import { PaymentVerificationForm } from "@/components/admin/PaymentVerificationForm";
+import { AdminPaymentMethodSelect } from "@/components/admin/AdminPaymentMethodSelect";
 import { Badge, btn, btnGhost, Card, field, Flash, money, PageTitle, when, type SP } from "@/components/admin/ui";
 import { ALL_CATEGORIES } from "@/modules/registration/categories";
 import { TEMPLATE_KEYS, TEMPLATE_LABELS, type NotificationKey, type TemplateKey } from "@/modules/notifications/templates";
@@ -201,15 +202,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             ) : (
               <>
                 <h3 className="font-medium">Create payment and add proof</h3>
-                <label className="block text-sm">Payment method
-                  <select name="methodCode" required className={`${field} mt-1`}>
-                    <option value="">Select a configured method</option>
-                    {adminPaymentMethods.map((method) => (
-                      <option key={method.code} value={method.code}>{method.label} · {method.currency}</option>
-                    ))}
-                  </select>
-                </label>
-                <p className="text-xs text-charcoal/60">Uses the selected method’s configured fee and discount, with this registration’s scholarship applied.</p>
+                <AdminPaymentMethodSelect
+                  methods={adminPaymentMethods.map(({ code, label, currency, feeAmount, discounts }) =>
+                    ({ code, label, currency, feeAmount, discounts }),
+                  )}
+                  scholarshipAmount={scholarshipAmount}
+                />
+                <p className="text-xs text-charcoal/60">The server recalculates the total using the selected method’s current settings.</p>
               </>
             )}
             <label className="block text-sm">Payment proof
