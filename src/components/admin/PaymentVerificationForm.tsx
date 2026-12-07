@@ -35,12 +35,17 @@ export function PaymentVerificationForm({
       <input type="hidden" name="paymentId" value={paymentId} />
       <input type="hidden" name="back" value={back} />
       <h3 className="font-medium">{alreadyVerified ? "Scholarship adjustment" : "Verify payment and scholarship"}</h3>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="scholarship" checked={awarded} onChange={(event) => setAwarded(event.target.checked)} />
-        Award scholarship
-      </label>
-      {awarded ? (
-        <>
+      <div className="grid grid-cols-[auto_1fr] items-center gap-2">
+        <input
+          id={`scholarship-${paymentId}`}
+          type="checkbox"
+          name="scholarship"
+          defaultChecked={awarded}
+          onChange={(event) => setAwarded(event.target.checked)}
+          className="peer"
+        />
+        <label htmlFor={`scholarship-${paymentId}`} className="text-sm">Award scholarship</label>
+        <div className={`col-span-2 space-y-3 ${awarded ? "" : "hidden peer-checked:block"}`}>
           <label className="block text-sm">Scholarship amount ({currency})
             <input
               name="scholarshipAmount"
@@ -49,7 +54,7 @@ export function PaymentVerificationForm({
               max="10000000"
               step="0.01"
               inputMode="decimal"
-              value={amountInput}
+              defaultValue={amountInput}
               onChange={(event) => setAmountInput(event.target.value)}
               placeholder="0.00"
               className={`${field} mt-1`}
@@ -60,16 +65,14 @@ export function PaymentVerificationForm({
               name="scholarshipReason"
               rows={3}
               maxLength={500}
-              value={reason}
+              defaultValue={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Add a note about why this scholarship was awarded"
               className={`${field} mt-1`}
             />
           </label>
-        </>
-      ) : (
-        <p className="text-sm text-charcoal/60">Select “Award scholarship” to enter the amount and optional remark.</p>
-      )}
+        </div>
+      </div>
       <div aria-live="polite" className="space-y-1 text-sm">
         <p>Original total: {formatMoney(baseAmount, currency)}</p>
         <p>Scholarship applied: {formatMoney(appliedScholarship, currency)}</p>
