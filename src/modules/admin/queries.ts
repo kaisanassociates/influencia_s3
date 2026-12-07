@@ -47,27 +47,49 @@ export async function listRegistrations(editionId: string | null, f: RegFilters,
   if (paged) { const p = Math.max(1, f.page ?? 1); q = q.range((p - 1) * PAGE_SIZE, p * PAGE_SIZE - 1); } else q = q.limit(10000);
   const { data, count, error } = await q;
   if (error) throw error;
-  const registrations = (data ?? []) as unknown as Omit<RegistrationRow, "notifications">[];
+  const registrations = (data ?? []) as unknown as Omit<RegistrationRow, "notifications" | "notificationCount" | "whatsappOpened">[];
   if (!paged || registrations.length === 0) {
-    return { rows: registrations.map((registration) => ({ ...registration, notifications: [] })), total: count ?? 0 };
+    return {
+      rows: registrations.map((registration) => ({ ...registration, notifications: [], notificationCount: 0, whatsappOpened: false })),
+      total: count ?? 0,
+    };
   }
 
-  const { data: notifications, error: notificationError } = await db().from("notifications")
-    .select("id,registration_id,template_key,channel,status,created_at,sent_at")
-    .in("registration_id", registrations.map((registration) => registration.id))
-    .order("created_at", { ascending: false });
-  if (notificationError) throw notificationError;
-  const byRegistration = new Map<string, NotificationRecord[]>();
-  for (const notification of notifications ?? []) {
-    if (!notification.registration_id) continue;
-    const history = byRegistration.get(notification.registration_id) ?? [];
-    history.push(notification);
-    byRegistration.set(notification.registration_id, history);
-  }
-  const rows = registrations.map((registration) => ({
-    ...registration,
-    notifications: byRegistration.get(registration.id) ?? [],
-  }));
+  const { data: summaries, error: summaryError } = await db().rpc("admin_participant_notification_summaries", {
+    p_registration_ids: registrations.map((registration) => registration.id),
+  });
+  if (summaryError) throw summaryError;
+  type NotificationSummaryRow = {
+    registration_id: string;
+    latest_notification_id: string | null;
+    latest_template_key: string;
+    latest_channel: string;
+    latest_status: string;
+    latest_created_at: string;
+    latest_sent_at: string | null;
+    notification_count: number | string;
+    whatsapp_opened: boolean;
+  };
+  const byRegistration = new Map(((summaries ?? []) as NotificationSummaryRow[])
+    .map((summary) => [summary.registration_id, summary]));
+  const rows = registrations.map((registration) => {
+    const summary = byRegistration.get(registration.id);
+    const latestNotification = summary?.latest_notification_id ? {
+        id: summary.latest_notification_id,
+        registration_id: registration.id,
+        template_key: summary.latest_template_key,
+        channel: summary.latest_channel,
+        status: summary.latest_status,
+        created_at: summary.latest_created_at,
+        sent_at: summary.latest_sent_at,
+      } : null;
+    return {
+      ...registration,
+      notifications: latestNotification ? [latestNotification] : [],
+      notificationCount: Number(summary?.notification_count ?? 0),
+      whatsappOpened: summary?.whatsapp_opened ?? false,
+    };
+  });
   return { rows, total: count ?? 0 };
 }
 
@@ -87,6 +109,8 @@ export interface RegistrationRow {
   payments: { status: string; amount: number | string; currency: string; created_at: string }[];
   event_editions: { code: string } | null;
   notifications: NotificationRecord[];
+  notificationCount: number;
+  whatsappOpened: boolean;
 }
 export const latestPayment = (r: RegistrationRow) => [...(r.payments ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 

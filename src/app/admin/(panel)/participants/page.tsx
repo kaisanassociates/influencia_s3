@@ -97,9 +97,6 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           </thead>
           <tbody className="divide-y divide-charcoal/5">
             {rows.map((registration) => {
-              const whatsappOpened = registration.notifications.some(
-                (notification) => notification.channel === "whatsapp_link" && notification.status === "opened",
-              );
               return (
               <tr key={registration.id} className="hover:bg-warm">
                 {allEditionsView && <Td>{registration.event_editions?.code ?? "—"}</Td>}
@@ -137,9 +134,9 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
                         </span>
                       </p>
                       <Link className="text-xs text-crimson underline" href={`/admin/participants/${registration.id}#notification-history`}>
-                        History ({registration.notifications.length})
+                        History ({registration.notificationCount})
                       </Link>
-                      {whatsappOpened && <span role="img" aria-label="WhatsApp link opened" title="WhatsApp link opened" className="ml-2 font-semibold text-emerald-700">✓</span>}
+                      {registration.whatsappOpened && <span role="img" aria-label="WhatsApp link opened" title="WhatsApp link opened" className="ml-2 font-semibold text-emerald-700">✓</span>}
                     </>
                   ) : <span className="text-xs text-charcoal/60">None recorded</span>}
                 </Td>

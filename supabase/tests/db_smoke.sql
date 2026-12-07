@@ -14,6 +14,35 @@ do $$ declare stored_name text; begin
   if stored_name <> 'TEST ONE' then raise exception 'FAIL participant name not uppercased on update: %', stored_name; end if;
   raise notice 'PASS participant name uppercased on update';
 end $$;
+do $$ declare rid uuid; summary record; begin
+  select r.id into rid
+  from registrations r join participants p on p.id=r.participant_id
+  where p.email='a@example.test';
+  insert into notifications (registration_id,channel,template_key,status,created_at)
+    values
+      (rid,'email','registration_ack','sent',now()-interval '1 minute'),
+      (rid,'whatsapp_link','payment_ack','opened',now());
+
+  select * into summary
+  from admin_participant_notification_summaries(array[rid]);
+  if summary.registration_id is distinct from rid
+    or summary.latest_template_key <> 'payment_ack'
+    or summary.latest_channel <> 'whatsapp_link'
+    or summary.notification_count <> 2
+    or not summary.whatsapp_opened then
+    raise exception 'FAIL participant notification summary';
+  end if;
+  raise notice 'PASS participant notification summary';
+
+  select * into summary
+  from admin_participant_notification_summaries(array[gen_random_uuid()]);
+  if summary.latest_notification_id is not null
+    or summary.notification_count <> 0
+    or summary.whatsapp_opened then
+    raise exception 'FAIL empty participant notification summary';
+  end if;
+  raise notice 'PASS empty participant notification summary';
+end $$;
 select 'PASS duplicate blocked' where not exists (select 1) and false;
 do $$ begin
   perform register_for_edition('INF3','{"full_name":"Test One","email":"A@example.test","mobile":"9000000001","category":"student"}');
