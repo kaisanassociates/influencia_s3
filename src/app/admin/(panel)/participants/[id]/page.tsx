@@ -14,6 +14,7 @@ import { resendNotification } from "@/modules/ops/actions";
 import { paymentBaseDue } from "@/modules/payments/snapshot";
 import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
 import { supabasePaymentRepository } from "@/modules/payments/repository";
+import { paymentNetAfterAdjustments } from "@/modules/admin/stats";
 
 type Ev = { id: number; event_type: string; from_status: string | null; to_status: string | null; amount: number | null; created_at: string; data: Record<string, unknown> };
 type Pay = { id: string; status: string; method_code: string; amount: number; currency: string; transaction_ref: string | null; admin_remark: string | null; rejection_reason: string | null; fee_snapshot?: Record<string, unknown>; created_at: string;
@@ -60,11 +61,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const scholarshipAmount = Number(reg.scholarship_amount ?? 0);
   const scholarshipCreditDue = Number(reg.scholarship_credit_amount ?? 0);
   const scholarshipAdjustedPaymentId = pays.find((payment) => ["verified", "partially_refunded"].includes(payment.status))?.id;
-  const paymentNetAfterAdjustments = (payment: Pay) => {
+  const adjustedPaymentAmount = (payment: Pay) => {
     const actualRefunds = (payment.refunds ?? []).reduce((sum, refund) => sum + Number(refund.amount), 0);
     const creditDue = payment.id === scholarshipAdjustedPaymentId ? scholarshipCreditDue : 0;
-    return Math.max(0, Number(payment.amount) - actualRefunds - creditDue);
+    return paymentNetAfterAdjustments(Number(payment.amount), actualRefunds, creditDue);
   };
+  const displaysScholarshipAdjustedAmount = (payment: Pay) =>
+    ["verified", "partially_refunded"].includes(payment.status) && (scholarshipAmount > 0 || scholarshipCreditDue > 0);
+  const displayedPaymentAmount = (payment: Pay) =>
+    displaysScholarshipAdjustedAmount(payment) ? adjustedPaymentAmount(payment) : Number(payment.amount);
   const canAcceptAdminPayment = !["confirmed", "rejected", "cancelled"].includes(reg.status);
   const paymentForAdminProof = canVerify && canAcceptAdminPayment ? pays.find((payment) =>
     ["pending", "rejected"].includes(payment.status) &&
@@ -253,10 +258,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           pays.length === 0 ? <p className="text-sm text-charcoal/60">No payment started.</p> :
           <div className="space-y-6">{pays.map((x) => (
             <div key={x.id} className="rounded-xl border border-charcoal/10 p-4">
-              <p className="flex flex-wrap items-center gap-3"><Badge value={x.status} /><strong>{money(Number(x.amount), x.currency)}</strong><span className="text-sm text-charcoal/60">{x.method_code} · {when(x.created_at)}</span></p>
-              {["verified", "partially_refunded"].includes(x.status) && scholarshipAmount > 0 && (
-                <p className="mt-1 text-sm text-charcoal/70">Net after scholarship and refunds: <strong>{money(paymentNetAfterAdjustments(x), x.currency)}</strong></p>
-              )}
+              <p className="flex flex-wrap items-center gap-3"><Badge value={x.status} /><strong>{money(displayedPaymentAmount(x), x.currency)}</strong>{displaysScholarshipAdjustedAmount(x) && <span className="text-xs text-charcoal/60">after scholarship</span>}<span className="text-sm text-charcoal/60">{x.method_code} · {when(x.created_at)}</span></p>
+              {displaysScholarshipAdjustedAmount(x) && <p className="mt-1 text-sm text-charcoal/70">Original transaction amount: {money(Number(x.amount), x.currency)}</p>}
               {x.transaction_ref && <p className="mt-1 text-sm">Transaction ref: <strong className="select-all">{x.transaction_ref}</strong></p>}
               {x.rejection_reason && <p className="mt-1 text-sm text-red-700">Rejected: {x.rejection_reason}</p>}
               {x.status === "pending" && (x.payment_proofs?.length ?? 0) === 0 && <p className="mt-2 text-xs text-amber-800">No proof is attached. Verify only after confirming the payment was received.</p>}

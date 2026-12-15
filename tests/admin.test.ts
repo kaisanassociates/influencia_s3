@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizePayments, summarizeRegistrations } from "@/modules/admin/stats";
+import { paymentNetAfterAdjustments, summarizePayments, summarizeRegistrations } from "@/modules/admin/stats";
 import { csvCell, toCsv } from "@/modules/admin/csv";
 import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, optionalScholarshipAmountSchema, participantDeletionSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "@/modules/admin/schemas";
 import { can, PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/rbac";
@@ -41,6 +41,10 @@ describe("dashboard stats", () => {
       { status: "partially_refunded", amount: 1000, refunded: 0, scholarshipCreditDue: 200, registrationId: "r1", currency: "INR" },
     ]);
     expect(p.scholarshipAdjustment.INR).toBe(200);
+  });
+  it("shows the scholarship-adjusted amount without counting it as a refund", () => {
+    expect(paymentNetAfterAdjustments(1000, 0, 200)).toBe(800);
+    expect(paymentNetAfterAdjustments(1000, 100, 100)).toBe(800);
   });
 });
 

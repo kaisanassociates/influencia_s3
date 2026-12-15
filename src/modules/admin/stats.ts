@@ -8,6 +8,10 @@ export interface PayRow {
   currency: string;
 }
 
+export function paymentNetAfterAdjustments(amount: number, refunded: number, scholarshipCreditDue: number): number {
+  return Math.max(0, Math.round((amount - refunded - scholarshipCreditDue) * 100) / 100);
+}
+
 const PENDING = new Set(["submitted", "payment_pending", "proof_submitted", "under_verification"]);
 
 export function summarizeRegistrations(rows: RegRow[], capacity: number, checkedIn = 0) {
