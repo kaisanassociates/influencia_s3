@@ -20,6 +20,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const registration = payment.registrations;
   const scholarship = Number(registration.scholarship_amount ?? 0);
   const creditDue = Number(registration.scholarship_credit_amount ?? 0);
+  const paymentAmount = Number(payment.amount);
+  const actualRefunds = payment.refunds.reduce((sum, refund) => sum + Number(refund.amount), 0);
+  const netAfterAdjustments = Math.max(0, paymentAmount - actualRefunds - creditDue);
   const canVerify = can(admin.role, "payments.verify");
   const canRefund = can(admin.role, "payments.refund");
   const isVerified = ["verified", "partially_refunded"].includes(payment.status);
@@ -38,14 +41,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <div><dt className="inline text-charcoal/60">Registration: </dt><dd className="inline">{registration.reference}</dd></div>
             <div><dt className="inline text-charcoal/60">Payment status: </dt><dd className="inline"><Badge value={payment.status} /></dd></div>
             <div><dt className="inline text-charcoal/60">Method: </dt><dd className="inline">{payment.method_code}</dd></div>
-            <div><dt className="inline text-charcoal/60">Payment amount: </dt><dd className="inline font-semibold">{money(Number(payment.amount), payment.currency)}</dd></div>
+            <div><dt className="inline text-charcoal/60">Actual payment amount: </dt><dd className="inline font-semibold">{money(paymentAmount, payment.currency)}</dd></div>
             <div><dt className="inline text-charcoal/60">Transaction reference: </dt><dd className="inline select-all">{payment.transaction_ref ?? "—"}</dd></div>
             {payment.admin_remark && <div><dt className="inline text-charcoal/60">Payment remark: </dt><dd className="inline whitespace-pre-wrap">{payment.admin_remark}</dd></div>}
             {payment.rejection_reason && <div className="text-red-700">Rejection reason: {payment.rejection_reason}</div>}
             <div><dt className="inline text-charcoal/60">Original total: </dt><dd className="inline">{money(paymentBaseDue(payment.fee_snapshot, Number(payment.amount)), payment.currency)}</dd></div>
             {scholarship > 0 && <div><dt className="inline text-charcoal/60">Scholarship: </dt><dd className="inline">{money(scholarship, payment.currency)}</dd></div>}
             {registration.scholarship_reason && <div><dt className="inline text-charcoal/60">Scholarship reason: </dt><dd className="inline">{registration.scholarship_reason}</dd></div>}
-            {creditDue > 0 && <div className="text-crimson"><dt className="inline">Credit / refund due: </dt><dd className="inline font-semibold">{money(creditDue, payment.currency)}</dd></div>}
+            {creditDue > 0 && <div><dt className="inline text-charcoal/60">Scholarship adjustment (not a refund): </dt><dd className="inline">{money(creditDue, payment.currency)}</dd></div>}
+            {actualRefunds > 0 && <div><dt className="inline text-charcoal/60">Refunds actually recorded: </dt><dd className="inline">{money(actualRefunds, payment.currency)}</dd></div>}
+            {isVerified && (scholarship > 0 || creditDue > 0 || actualRefunds > 0) && (
+              <div><dt className="inline text-charcoal/60">Net after scholarship and refunds: </dt><dd className="inline font-semibold">{money(netAfterAdjustments, payment.currency)}</dd></div>
+            )}
             <div><dt className="inline text-charcoal/60">Created: </dt><dd className="inline">{when(payment.created_at)}</dd></div>
           </dl>
           {payment.fee_snapshot && <p className="mt-3 text-xs text-charcoal/60">Fee snapshot: {String(payment.fee_snapshot.final)} (settings v{String(payment.fee_snapshot.settings_version)})</p>}

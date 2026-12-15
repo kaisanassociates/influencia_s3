@@ -59,6 +59,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const canReview = can(a.role, "registrations.review"), canVerify = can(a.role, "payments.verify"), canRefund = can(a.role, "payments.refund");
   const scholarshipAmount = Number(reg.scholarship_amount ?? 0);
   const scholarshipCreditDue = Number(reg.scholarship_credit_amount ?? 0);
+  const scholarshipAdjustedPaymentId = pays.find((payment) => ["verified", "partially_refunded"].includes(payment.status))?.id;
+  const paymentNetAfterAdjustments = (payment: Pay) => {
+    const actualRefunds = (payment.refunds ?? []).reduce((sum, refund) => sum + Number(refund.amount), 0);
+    const creditDue = payment.id === scholarshipAdjustedPaymentId ? scholarshipCreditDue : 0;
+    return Math.max(0, Number(payment.amount) - actualRefunds - creditDue);
+  };
   const canAcceptAdminPayment = !["confirmed", "rejected", "cancelled"].includes(reg.status);
   const paymentForAdminProof = canVerify && canAcceptAdminPayment ? pays.find((payment) =>
     ["pending", "rejected"].includes(payment.status) &&
@@ -195,7 +201,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {scholarshipAmount > 0 && <p>Scholarship applied: <strong>{money(scholarshipAmount, pays[0]?.currency ?? "INR")}</strong></p>}
           {reg.scholarship_reason && <p className="mt-1 text-charcoal/70">Reason: {reg.scholarship_reason}</p>}
         </div>}
-        {canPay && scholarshipCreditDue > 0 && <p className="mb-3 text-sm text-crimson">Credit / refund due: <strong>{money(scholarshipCreditDue, pays[0]?.currency ?? "INR")}</strong>. This is not recorded as refunded until a refund is processed.</p>}
+        {canPay && scholarshipCreditDue > 0 && <p className="mb-3 text-sm">Scholarship adjustment deducted from net collection (not a refund): <strong>{money(scholarshipCreditDue, pays[0]?.currency ?? "INR")}</strong>.</p>}
         {showPaymentActionForm && (
           <form id={paymentFormId} action={submitAdminPaymentProof} className="mb-5 space-y-3 rounded-xl border border-charcoal/10 bg-warm p-4">
             <input type="hidden" name="registrationId" value={id} />
@@ -248,6 +254,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="space-y-6">{pays.map((x) => (
             <div key={x.id} className="rounded-xl border border-charcoal/10 p-4">
               <p className="flex flex-wrap items-center gap-3"><Badge value={x.status} /><strong>{money(Number(x.amount), x.currency)}</strong><span className="text-sm text-charcoal/60">{x.method_code} · {when(x.created_at)}</span></p>
+              {["verified", "partially_refunded"].includes(x.status) && scholarshipAmount > 0 && (
+                <p className="mt-1 text-sm text-charcoal/70">Net after scholarship and refunds: <strong>{money(paymentNetAfterAdjustments(x), x.currency)}</strong></p>
+              )}
               {x.transaction_ref && <p className="mt-1 text-sm">Transaction ref: <strong className="select-all">{x.transaction_ref}</strong></p>}
               {x.rejection_reason && <p className="mt-1 text-sm text-red-700">Rejected: {x.rejection_reason}</p>}
               {x.status === "pending" && (x.payment_proofs?.length ?? 0) === 0 && <p className="mt-2 text-xs text-amber-800">No proof is attached. Verify only after confirming the payment was received.</p>}

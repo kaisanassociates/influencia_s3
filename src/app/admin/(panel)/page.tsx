@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <Stat label="Pending" value={d.reg.pending} hint="Not counted as seats" />
         <Stat label="Available seats" value={d.reg.availableSeats} />
         {finance && <Stat label="Awaiting verification" value={d.pay.awaitingVerification} />}
-        {finance && <Stat label="Verified collection (net)" value={Object.keys(d.pay.net).length ? Object.entries(d.pay.net).map(([c, v]) => money(v, c)).join(" · ") : "₹0"} hint="After recorded refunds" />}
+        {finance && <Stat label="Verified collection (net)" value={Object.keys(d.pay.net).length ? Object.entries(d.pay.net).map(([c, v]) => money(v, c)).join(" · ") : "₹0"} hint="After scholarship adjustments and actual refunds" />}
         <Stat label="Checked in" value={d.reg.checkedIn} hint={`${d.reg.attendanceRate}% of confirmed`} />
         <Stat label="Waitlisted" value={d.reg.byStatus.waitlisted ?? 0} />
       </div>

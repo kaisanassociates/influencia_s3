@@ -19,15 +19,28 @@ describe("dashboard stats", () => {
     expect(summarizeRegistrations(rows, 1).availableSeats).toBe(0);
     expect(summarizeRegistrations([], 200).attendanceRate).toBe(0);
   });
-  it("collection = verified less refunds, per currency; counts awaiting verification", () => {
+  it("net collection deducts actual refunds and scholarship adjustments; counts awaiting verification", () => {
     const p = summarizePayments([
-      { status: "verified", amount: 1000, refunded: 0, currency: "INR" },
-      { status: "partially_refunded", amount: 1000, refunded: 400, currency: "INR" },
-      { status: "refunded", amount: 1000, refunded: 1000, currency: "INR" },
-      { status: "proof_submitted", amount: 1000, refunded: 0, currency: "INR" },
-      { status: "rejected", amount: 1000, refunded: 0, currency: "INR" },
+      { status: "verified", amount: 1000, refunded: 0, scholarshipCreditDue: 200, registrationId: "r1", currency: "INR" },
+      { status: "partially_refunded", amount: 1000, refunded: 400, scholarshipCreditDue: 0, registrationId: "r2", currency: "INR" },
+      { status: "refunded", amount: 1000, refunded: 1000, scholarshipCreditDue: 0, registrationId: "r3", currency: "INR" },
+      { status: "proof_submitted", amount: 1000, refunded: 0, scholarshipCreditDue: 0, registrationId: "r4", currency: "INR" },
+      { status: "rejected", amount: 1000, refunded: 0, scholarshipCreditDue: 0, registrationId: "r5", currency: "INR" },
     ]);
-    expect(p.net.INR).toBe(1600); expect(p.awaitingVerification).toBe(1);
+    expect(p).toMatchObject({
+      collected: { INR: 3000 },
+      refunded: { INR: 1400 },
+      scholarshipAdjustment: { INR: 200 },
+      net: { INR: 1400 },
+      awaitingVerification: 1,
+    });
+  });
+  it("counts a registration-level scholarship adjustment only once", () => {
+    const p = summarizePayments([
+      { status: "verified", amount: 1000, refunded: 0, scholarshipCreditDue: 200, registrationId: "r1", currency: "INR" },
+      { status: "partially_refunded", amount: 1000, refunded: 0, scholarshipCreditDue: 200, registrationId: "r1", currency: "INR" },
+    ]);
+    expect(p.scholarshipAdjustment.INR).toBe(200);
   });
 });
 

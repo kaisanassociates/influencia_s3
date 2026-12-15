@@ -28,9 +28,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       {can(a.role, "reports.finance") && (
         <Card title="Payment report & reconciliation">
           <p className="mb-3"><a className={btnGhost} href={`/admin/export/payments${base}`}>Download CSV</a></p>
-          <table className="w-full max-w-lg text-sm"><thead><tr><Th>Currency</Th><Th>Verified</Th><Th>Refunded</Th><Th>Net</Th></tr></thead>
+          <table className="w-full max-w-2xl text-sm"><thead><tr><Th>Currency</Th><Th>Verified (gross)</Th><Th>Scholarship adjustment</Th><Th>Refunded (actual)</Th><Th>Net after adjustments</Th></tr></thead>
             <tbody>{Object.keys(d.pay.collected).length === 0 && <tr><Td>No verified payments yet.</Td></tr>}
-              {Object.keys(d.pay.collected).map((c) => <tr key={c}><Td>{c}</Td><Td>{money(d.pay.collected[c], c)}</Td><Td>{money(d.pay.refunded[c] ?? 0, c)}</Td><Td className="font-semibold">{money(d.pay.net[c], c)}</Td></tr>)}</tbody></table>
+              {Object.keys(d.pay.collected).map((c) => <tr key={c}><Td>{c}</Td><Td>{money(d.pay.collected[c], c)}</Td><Td>{money(d.pay.scholarshipAdjustment[c] ?? 0, c)}</Td><Td>{money(d.pay.refunded[c] ?? 0, c)}</Td><Td className="font-semibold">{money(d.pay.net[c], c)}</Td></tr>)}</tbody></table>
+          <p className="mt-2 text-xs text-charcoal/60">Scholarship adjustments reduce net collection and are not recorded as refunds. Refunds include only amounts actually returned.</p>
           <p className="mt-3 text-sm text-charcoal/70">Awaiting verification: {d.pay.awaitingVerification}</p>
         </Card>)}
     </>
