@@ -22,12 +22,40 @@ export async function dashboard(edition: EditionLite) {
   const d = db();
   const [regs, pays, att] = await Promise.all([
     d.from("registrations").select("status,category").eq("edition_id", edition.id).limit(10000),
-    d.from("payments").select("status,amount,currency,registrations!inner(edition_id),refunds(amount)").eq("registrations.edition_id", edition.id).limit(10000),
+    d.from("payments").select("status,amount,currency,registrations!inner(id,edition_id,scholarship_credit_amount),refunds(amount)").eq("registrations.edition_id", edition.id).limit(10000),
     d.from("attendance").select("id,registrations!inner(edition_id)", { count: "exact", head: true }).eq("registrations.edition_id", edition.id),
   ]);
-  for (const r of [regs, pays, att]) if (r.error) throw r.error;
-  const payRows: PayRow[] = (pays.data ?? []).map((p: { status: string; amount: string | number; currency: string; refunds: { amount: string | number }[] }) =>
-    ({ status: p.status, amount: Number(p.amount), currency: String(p.currency).trim(), refunded: (p.refunds ?? []).reduce((s, x) => s + Number(x.amount), 0) }));
+  for (const r of [regs, att]) if (r.error) throw r.error;
+  type PaymentRecord = {
+    status: string;
+    amount: string | number;
+    currency: string;
+    registrations: { id: string; scholarship_credit_amount: string | number | null };
+    refunds: { amount: string | number }[];
+  };
+  let paymentRecords: PaymentRecord[];
+  if (!pays.error) {
+    paymentRecords = (pays.data ?? []) as unknown as PaymentRecord[];
+  } else {
+    const missingCreditColumn = ["42703", "PGRST204"].includes(pays.error.code) && pays.error.message.includes("scholarship_credit_amount");
+    if (!missingCreditColumn) throw pays.error;
+    const fallback = await d.from("payments")
+      .select("status,amount,currency,registrations!inner(id,edition_id),refunds(amount)")
+      .eq("registrations.edition_id", edition.id).limit(10000);
+    if (fallback.error) throw fallback.error;
+    paymentRecords = (fallback.data ?? []).map((p) => ({
+      ...p,
+      registrations: { ...p.registrations, scholarship_credit_amount: 0 },
+    })) as unknown as PaymentRecord[];
+  }
+  const payRows: PayRow[] = paymentRecords.map((p) => ({
+    status: p.status,
+    amount: Number(p.amount),
+    currency: String(p.currency).trim(),
+    refunded: (p.refunds ?? []).reduce((s, x) => s + Number(x.amount), 0),
+    registrationId: p.registrations.id,
+    scholarshipCreditDue: Number(p.registrations.scholarship_credit_amount ?? 0),
+  }));
   return { reg: summarizeRegistrations((regs.data ?? []) as RegRow[], edition.capacity, att.count ?? 0), pay: summarizePayments(payRows) };
 }
 
