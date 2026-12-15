@@ -51,6 +51,29 @@ select apply_gateway_payment('order_1','pay_1',1000,'webhook');
 select apply_gateway_payment('order_1','pay_1',1000,'webhook');
 select 'PASS gateway verified once' where (select count(*) from payment_events where payment_id=:'pid2' and event_type='gateway_verified')=1;
 do $$ begin perform apply_gateway_payment('order_1','pay_1',999,'webhook'); raise notice 'PASS (already verified returns early)'; exception when others then raise notice 'info: %', sqlerrm; end $$;
+-- Scholarship edits reduce the saved total while preserving the original transaction amount.
+select registration_id as rid3 from register_for_edition('INF3','{"full_name":"Scholarship Tester","email":"scholarship@example.test","mobile":"+919000000003","category":"student"}') \gset
+select create_payment(:'rid3','upi',1000) as pid3 \gset
+select submit_payment_proof(:'pid3','UTR125','proofs/scholarship.png','image/png',50);
+select admin_verify_payment_with_scholarship(:'pid3',null,200,'Need-based scholarship');
+select 'PASS scholarship lowers verified amount and preserves original'
+  where (select amount=800 and fee_snapshot->>'original_transaction_amount'='1000'
+    from payments where id=:'pid3')
+    and (select scholarship_credit_amount=0 from registrations where id=:'rid3')
+    and (select count(*)=0 from refunds where payment_id=:'pid3');
+select admin_verify_payment_with_scholarship(:'pid3',null,300,'Updated scholarship');
+select 'PASS changing verified scholarship changes saved total'
+  where (select amount=700 from payments where id=:'pid3');
+select record_refund(:'pid3',100,'actual refund','00000000-0000-0000-0000-0000000000aa');
+select admin_verify_payment_with_scholarship(:'pid3',null,300,'Updated scholarship');
+select 'PASS repeated scholarship save does not offset later actual refund'
+  where (select amount=700 and status='partially_refunded' from payments where id=:'pid3')
+    and (select coalesce(sum(amount),0)=100 from refunds where payment_id=:'pid3');
+select admin_verify_payment_with_scholarship(:'pid3',null,400,'Increased scholarship after refund');
+select 'PASS scholarship change after refund applies both adjustments once'
+  where (select amount=600 and status='partially_refunded' from payments where id=:'pid3')
+    and (select amount - coalesce((select sum(amount) from refunds where payment_id=:'pid3'),0)=500
+      from payments where id=:'pid3');
 reset role; set role anon;
 do $$ begin perform verify_payment(gen_random_uuid(), null); raise notice 'FAIL anon verify'; exception when others then raise notice 'PASS anon cannot verify'; end $$;
 reset role; set role authenticated;
