@@ -11,7 +11,7 @@ import { Badge, btn, btnGhost, Card, field, Flash, money, PageTitle, when, type 
 import { ALL_CATEGORIES } from "@/modules/registration/categories";
 import { TEMPLATE_KEYS, TEMPLATE_LABELS, type NotificationKey, type TemplateKey } from "@/modules/notifications/templates";
 import { resendNotification } from "@/modules/ops/actions";
-import { paymentBaseDue } from "@/modules/payments/snapshot";
+import { paymentBaseDue, paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
 import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
 import { supabasePaymentRepository } from "@/modules/payments/repository";
 import { paymentNetAfterAdjustments } from "@/modules/admin/stats";
@@ -70,6 +70,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     ["verified", "partially_refunded"].includes(payment.status) && (scholarshipAmount > 0 || scholarshipCreditDue > 0);
   const displayedPaymentAmount = (payment: Pay) =>
     displaysScholarshipAdjustedAmount(payment) ? adjustedPaymentAmount(payment) : Number(payment.amount);
+  const refundableBalance = (payment: Pay) =>
+    Number(payment.amount) - (payment.refunds ?? []).reduce((sum, refund) => sum + Number(refund.amount), 0);
   const canAcceptAdminPayment = !["confirmed", "rejected", "cancelled"].includes(reg.status);
   const paymentForAdminProof = canVerify && canAcceptAdminPayment ? pays.find((payment) =>
     ["pending", "rejected"].includes(payment.status) &&
@@ -259,7 +261,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="space-y-6">{pays.map((x) => (
             <div key={x.id} className="rounded-xl border border-charcoal/10 p-4">
               <p className="flex flex-wrap items-center gap-3"><Badge value={x.status} /><strong>{money(displayedPaymentAmount(x), x.currency)}</strong>{displaysScholarshipAdjustedAmount(x) && <span className="text-xs text-charcoal/60">after scholarship</span>}<span className="text-sm text-charcoal/60">{x.method_code} · {when(x.created_at)}</span></p>
-              {displaysScholarshipAdjustedAmount(x) && <p className="mt-1 text-sm text-charcoal/70">Original transaction amount: {money(Number(x.amount), x.currency)}</p>}
+              {displaysScholarshipAdjustedAmount(x) && <p className="mt-1 text-sm text-charcoal/70">Original transaction amount: {money(paymentOriginalTransactionAmount(x.fee_snapshot, Number(x.amount)), x.currency)}</p>}
               {x.transaction_ref && <p className="mt-1 text-sm">Transaction ref: <strong className="select-all">{x.transaction_ref}</strong></p>}
               {x.rejection_reason && <p className="mt-1 text-sm text-red-700">Rejected: {x.rejection_reason}</p>}
               {x.status === "pending" && (x.payment_proofs?.length ?? 0) === 0 && <p className="mt-2 text-xs text-amber-800">No proof is attached. Verify only after confirming the payment was received.</p>}
@@ -278,7 +280,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   </div>
                   {adminCanReject(x.status) && <form action={rejectPayment} className="flex gap-2"><input type="hidden" name="paymentId" value={x.id} /><input type="hidden" name="back" value={back} /><input name="reason" required minLength={3} placeholder="Rejection reason" className={field} /><button className={btnGhost}>Reject</button></form>}
                 </div>)}
-              {canRefund && ["verified", "partially_refunded"].includes(x.status) && (
+              {canRefund && ["verified", "partially_refunded"].includes(x.status) && refundableBalance(x) > 0 && (
                 <form action={refundPayment} className="mt-4 flex flex-wrap gap-2"><input type="hidden" name="paymentId" value={x.id} /><input type="hidden" name="back" value={back} />
                   <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Refund amount" className={`${field} max-w-40`} /><input name="reason" placeholder="Reason" className={`${field} max-w-xs`} /><button className={btnGhost}>Record refund</button></form>)}
               {(x.refunds?.length ?? 0) > 0 && <ul className="mt-3 text-sm text-charcoal/70">{x.refunds!.map((r) => <li key={r.id}>Refund {money(Number(r.amount), x.currency)} — {r.reason} ({when(r.created_at)})</li>)}</ul>}

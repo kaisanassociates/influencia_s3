@@ -93,9 +93,9 @@ export function PaymentVerificationForm({
         </div>
       </div>
       <div aria-live="polite" className="space-y-1 text-sm">
-        <p>Original total: {formatMoney(baseAmount, currency)}</p>
+        <p>Total before scholarship: {formatMoney(baseAmount, currency)}</p>
         <p>Scholarship applied: {formatMoney(appliedScholarship, currency)}</p>
-        <p>Balance after scholarship: <strong>{formatMoney(netDue, currency)}</strong></p>
+        <p>Total amount after scholarship: <strong>{formatMoney(netDue, currency)}</strong></p>
       </div>
       <button className={`${btn} disabled:opacity-50`} disabled={awarded && amountInput.trim() !== "" && (!Number.isFinite(parsedAmount) || parsedAmount <= 0)}>
         {alreadyVerified ? "Save scholarship adjustment" : "Save scholarship & verify payment"}

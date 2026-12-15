@@ -7,7 +7,7 @@ import { refundPayment, rejectPayment, reviewPayment } from "@/modules/admin/act
 import { PaymentVerificationForm } from "@/components/admin/PaymentVerificationForm";
 import { ProofButton } from "@/components/admin/ProofButton";
 import { Badge, btnGhost, Card, field, Flash, money, PageTitle, when, type SP } from "@/components/admin/ui";
-import { paymentBaseDue } from "@/modules/payments/snapshot";
+import { paymentBaseDue, paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
 import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
 import { paymentNetAfterAdjustments } from "@/modules/admin/stats";
 
@@ -22,7 +22,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const scholarship = Number(registration.scholarship_amount ?? 0);
   const creditDue = Number(registration.scholarship_credit_amount ?? 0);
   const paymentAmount = Number(payment.amount);
+  const originalTransactionAmount = paymentOriginalTransactionAmount(payment.fee_snapshot, paymentAmount);
   const actualRefunds = payment.refunds.reduce((sum, refund) => sum + Number(refund.amount), 0);
+  const refundableBalance = Math.max(0, paymentAmount - actualRefunds);
   const netAfterAdjustments = paymentNetAfterAdjustments(paymentAmount, actualRefunds, creditDue);
   const canVerify = can(admin.role, "payments.verify");
   const canRefund = can(admin.role, "payments.refund");
@@ -45,7 +47,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {isVerified && (scholarship > 0 || creditDue > 0)
               ? <div><dt className="inline text-charcoal/60">Amount after scholarship: </dt><dd className="inline font-semibold">{money(netAfterAdjustments, payment.currency)}</dd></div>
               : <div><dt className="inline text-charcoal/60">Payment amount: </dt><dd className="inline font-semibold">{money(paymentAmount, payment.currency)}</dd></div>}
-            {isVerified && (scholarship > 0 || creditDue > 0) && <div><dt className="inline text-charcoal/60">Original transaction amount: </dt><dd className="inline">{money(paymentAmount, payment.currency)}</dd></div>}
+            {isVerified && (scholarship > 0 || creditDue > 0) && <div><dt className="inline text-charcoal/60">Original transaction amount: </dt><dd className="inline">{money(originalTransactionAmount, payment.currency)}</dd></div>}
             <div><dt className="inline text-charcoal/60">Transaction reference: </dt><dd className="inline select-all">{payment.transaction_ref ?? "—"}</dd></div>
             {payment.admin_remark && <div><dt className="inline text-charcoal/60">Payment remark: </dt><dd className="inline whitespace-pre-wrap">{payment.admin_remark}</dd></div>}
             {payment.rejection_reason && <div className="text-red-700">Rejection reason: {payment.rejection_reason}</div>}
@@ -84,7 +86,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </div>
           ) : <p className="text-sm text-charcoal/60">{canVerify ? "This payment is not available for review in its current state." : "You have read-only access to this payment."}</p>}
 
-          {canRefund && ["verified", "partially_refunded"].includes(payment.status) && <form action={refundPayment} className="mt-5 flex flex-wrap gap-2 border-t border-charcoal/10 pt-4">
+          {canRefund && ["verified", "partially_refunded"].includes(payment.status) && refundableBalance > 0 && <form action={refundPayment} className="mt-5 flex flex-wrap gap-2 border-t border-charcoal/10 pt-4">
             <input type="hidden" name="paymentId" value={payment.id} /><input type="hidden" name="back" value={back} />
             <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Refund amount" className={`${field} max-w-40`} />
             <input name="reason" placeholder="Reason" className={`${field} max-w-xs`} /><button className={btnGhost}>Record refund</button>

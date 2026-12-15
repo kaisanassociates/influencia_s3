@@ -165,8 +165,8 @@ export async function registrationDetail(id: string, withPayments: boolean) {
 export async function paymentQueue(editionId: string, status?: string) {
   const buildQuery = (withCreditDue: boolean) => {
     let q = db().from("payments").select(withCreditDue
-      ? "id,status,amount,currency,method_code,transaction_ref,created_at,registrations!inner(id,reference,edition_id,scholarship_credit_amount,participants(full_name)),refunds(amount)"
-      : "id,status,amount,currency,method_code,transaction_ref,created_at,registrations!inner(id,reference,edition_id,participants(full_name)),refunds(amount)")
+      ? "id,status,amount,currency,method_code,transaction_ref,created_at,fee_snapshot,registrations!inner(id,reference,edition_id,scholarship_credit_amount,participants(full_name)),refunds(amount)"
+      : "id,status,amount,currency,method_code,transaction_ref,created_at,fee_snapshot,registrations!inner(id,reference,edition_id,participants(full_name)),refunds(amount)")
       .eq("registrations.edition_id", editionId).order("created_at", { ascending: false }).limit(300);
     if (status) q = q.eq("status", status);
     else q = q.in("status", ["pending", "proof_submitted", "under_verification"]);
@@ -183,7 +183,7 @@ export async function paymentQueue(editionId: string, status?: string) {
   if (error) throw error;
   return (data ?? []) as unknown as {
     id: string; status: string; amount: number | string; currency: string; method_code: string;
-    transaction_ref: string | null; created_at: string;
+    transaction_ref: string | null; created_at: string; fee_snapshot: Record<string, unknown> | null;
     registrations: { id: string; reference: string; scholarship_credit_amount?: number | string | null; participants: { full_name: string } };
     refunds: { amount: number | string }[];
   }[];

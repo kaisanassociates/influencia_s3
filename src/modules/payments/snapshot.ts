@@ -14,3 +14,8 @@ export function paymentBaseDue(snapshot: Record<string, unknown> | null | undefi
     : 0;
   return Math.max(0, finalAmount) + scholarshipDiscount;
 }
+
+export function paymentOriginalTransactionAmount(snapshot: Record<string, unknown> | null | undefined, paymentAmount: number): number {
+  const original = Number(snapshot?.original_transaction_amount);
+  return Number.isFinite(original) && original >= 0 ? original : paymentAmount;
+}

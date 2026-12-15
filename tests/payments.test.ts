@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { applyScholarship, computeFee } from "@/modules/payments/fees";
-import { paymentBaseDue } from "@/modules/payments/snapshot";
+import { paymentBaseDue, paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
 import { validateProof, MAX_PROOF_BYTES } from "@/modules/payments/upload";
 import { buildUpiUri, isValidUpiId } from "@/modules/payments/upi";
 import { createOrder, verifyCheckoutSignature, verifyWebhookSignature } from "@/modules/payments/razorpay";
@@ -71,6 +71,10 @@ describe("fees", () => {
   it("recovers the original due from legacy snapshots and prefers the explicit base_due", () => {
     expect(paymentBaseDue({ final: 750, discounts: [{ label: "Scholarship award", type: "fixed", value: 250 }] }, 750)).toBe(1000);
     expect(paymentBaseDue({ base_due: 1200, final: 950 }, 950)).toBe(1200);
+  });
+  it("preserves the original transaction amount when the stored amount is scholarship-adjusted", () => {
+    expect(paymentOriginalTransactionAmount({ original_transaction_amount: 1000 }, 800)).toBe(1000);
+    expect(paymentOriginalTransactionAmount({ final: 800 }, 800)).toBe(800);
   });
 });
 

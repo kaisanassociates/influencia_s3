@@ -4,6 +4,7 @@ import { requirePageAccess } from "@/lib/auth";
 import { paymentQueue, resolveEdition } from "@/modules/admin/queries";
 import { Badge, btnGhost, EditionSwitcher, money, PageTitle, Td, Th, when, type SP } from "@/components/admin/ui";
 import { paymentNetAfterAdjustments } from "@/modules/admin/stats";
+import { paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
 
 const FILTERS = [["", "Needs review"], ["verified", "Verified"], ["rejected", "Rejected"], ["pending", "Pending"], ["refunded", "Refunded"], ["partially_refunded", "Part-refunded"]];
 
@@ -28,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           <tbody className="divide-y divide-charcoal/5">{rows.map((r) => <tr key={r.id} className="hover:bg-warm">
             <Td><Link className="font-medium text-crimson underline" href={`/admin/payments/${r.id}`}>{r.registrations.participants.full_name}</Link><div className="text-xs text-charcoal/60">{r.registrations.reference}</div>
               {can(admin.role, "participants.read") && <Link className="mt-1 block text-xs text-charcoal/60 underline" href={`/admin/participants/${r.registrations.id}`}>Participant record</Link>}</Td>
-            <Td>{r.method_code}</Td><Td>{money(amountAfterAdjustments(r), r.currency)}{Number(r.registrations.scholarship_credit_amount ?? 0) > 0 && <div className="text-xs text-charcoal/60">Original: {money(Number(r.amount), r.currency)}</div>}</Td><Td>{r.transaction_ref ?? "—"}</Td><Td><Badge value={r.status} /></Td><Td>{when(r.created_at)}</Td></tr>)}
+            <Td>{r.method_code}</Td><Td>{money(amountAfterAdjustments(r), r.currency)}{paymentOriginalTransactionAmount(r.fee_snapshot, Number(r.amount)) !== Number(r.amount) && <div className="text-xs text-charcoal/60">Original: {money(paymentOriginalTransactionAmount(r.fee_snapshot, Number(r.amount)), r.currency)}</div>}</Td><Td>{r.transaction_ref ?? "—"}</Td><Td><Badge value={r.status} /></Td><Td>{when(r.created_at)}</Td></tr>)}
             {rows.length === 0 && <tr><Td className="py-8 text-center text-charcoal/60">Nothing here.</Td></tr>}</tbody></table>
       </div>
     </>
