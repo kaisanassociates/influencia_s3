@@ -273,15 +273,13 @@ describe("admin permissions", () => {
 });
 
 import { adminCanReject, adminCanVerify, isOfflineMethod } from "@/modules/payments/rules";
-describe("offline (pay at venue) payments", () => {
-  it("can be verified by an admin while still pending; online/UPI payments cannot be verified before a submission", () => {
-    expect(adminCanVerify("pending", "venue")).toBe(true);
-    expect(adminCanVerify("pending", "upi")).toBe(false);
-    expect(adminCanVerify("pending", "razorpay")).toBe(false);
+describe("admin payment verification", () => {
+  it("allows admins to verify pending payments for any method after confirming receipt", () => {
+    expect(adminCanVerify("pending")).toBe(true);
   });
   it("verification stays available after a submission; rejection only after a submission", () => {
-    expect(adminCanVerify("proof_submitted", "upi")).toBe(true); expect(adminCanVerify("under_verification", "bank_transfer")).toBe(true);
-    expect(adminCanVerify("verified", "venue")).toBe(false); expect(adminCanVerify("rejected", "venue")).toBe(false);
+    expect(adminCanVerify("proof_submitted")).toBe(true); expect(adminCanVerify("under_verification")).toBe(true);
+    expect(adminCanVerify("verified")).toBe(false); expect(adminCanVerify("rejected")).toBe(false);
     expect(adminCanReject("pending")).toBe(false); expect(adminCanReject("proof_submitted")).toBe(true);
   });
   it("only the venue method is offline", () => { expect(isOfflineMethod("venue")).toBe(true); expect(isOfflineMethod("upi")).toBe(false); });

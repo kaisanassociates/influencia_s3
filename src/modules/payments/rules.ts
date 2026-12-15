@@ -2,9 +2,9 @@
 export const OFFLINE_METHODS = ["venue"] as const;
 export const isOfflineMethod = (method: string) => (OFFLINE_METHODS as readonly string[]).includes(method);
 
-/** Statuses from which an authorised admin may verify a payment (the DB function enforces the same rule). */
-export function adminCanVerify(status: string, method: string): boolean {
-  return status === "proof_submitted" || status === "under_verification" || (status === "pending" && isOfflineMethod(method));
+/** An authorised admin may verify a pending payment after confirming receipt, regardless of payment method. */
+export function adminCanVerify(status: string): boolean {
+  return status === "pending" || status === "proof_submitted" || status === "under_verification";
 }
 /** Rejection only makes sense once something was submitted for review. */
 export const adminCanReject = (status: string) => status === "proof_submitted" || status === "under_verification";

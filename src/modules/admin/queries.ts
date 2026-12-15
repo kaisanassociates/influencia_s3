@@ -138,7 +138,7 @@ export async function paymentQueue(editionId: string, status?: string) {
   let q = db().from("payments").select("id,status,amount,currency,method_code,transaction_ref,created_at,registrations!inner(id,reference,edition_id,participants(full_name))")
     .eq("registrations.edition_id", editionId).order("created_at", { ascending: false }).limit(300);
   if (status) q = q.eq("status", status);
-  else q = q.or("status.in.(proof_submitted,under_verification),and(status.eq.pending,method_code.eq.venue)");
+  else q = q.in("status", ["pending", "proof_submitted", "under_verification"]);
   const { data, error } = await q; if (error) throw error;
   return (data ?? []) as unknown as { id: string; status: string; amount: number; currency: string; method_code: string; transaction_ref: string | null; created_at: string; registrations: { id: string; reference: string; participants: { full_name: string } } }[];
 }

@@ -58,9 +58,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   return (
     <main>
-      <PageTitle actions={<a className={btnGhost} href={`/admin/export/registrations${qs({ page: undefined })}`}>Export CSV</a>}>
+      <PageTitle actions={<div className="flex flex-wrap gap-2">
+        {edition && <a className={btnGhost} href={`/admin/participants/e-passes?edition=${encodeURIComponent(edition.code)}`}>Download eligible e-passes (ZIP)</a>}
+        <a className={btnGhost} href={`/admin/export/registrations${qs({ page: undefined })}`}>Export CSV</a>
+      </div>}>
         {allEditionsView ? "All participants" : "Participants"}
       </PageTitle>
+      {edition && <p className="mb-4 text-sm text-charcoal/70">The ZIP contains one PDF e-ticket per confirmed participant whose payment is verified or fee is fully covered by a scholarship.</p>}
       <Flash ok={sp.ok} err={sp.err} />
       {allEditionsView ? (
         <nav aria-label="Edition" className="mb-4 flex flex-wrap gap-2 text-sm">

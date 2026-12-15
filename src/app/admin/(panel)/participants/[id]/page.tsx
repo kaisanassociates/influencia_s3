@@ -75,7 +75,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     : [];
   const canSubmitAdminProof = Boolean(paymentForAdminProof || (canCreatePayment && adminPaymentMethods.length > 0));
   const hasPaymentVerificationAction = pays.some((payment) =>
-    adminCanVerify(payment.status, payment.method_code) || ["verified", "partially_refunded"].includes(payment.status),
+    adminCanVerify(payment.status) || ["verified", "partially_refunded"].includes(payment.status),
   );
   const showPaymentActionForm = canVerify && (canSubmitAdminProof || hasPaymentVerificationAction);
   const paymentFormId = "participant-payment-actions";
@@ -250,12 +250,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <p className="flex flex-wrap items-center gap-3"><Badge value={x.status} /><strong>{money(Number(x.amount), x.currency)}</strong><span className="text-sm text-charcoal/60">{x.method_code} · {when(x.created_at)}</span></p>
               {x.transaction_ref && <p className="mt-1 text-sm">Transaction ref: <strong className="select-all">{x.transaction_ref}</strong></p>}
               {x.rejection_reason && <p className="mt-1 text-sm text-red-700">Rejected: {x.rejection_reason}</p>}
+              {x.status === "pending" && (x.payment_proofs?.length ?? 0) === 0 && <p className="mt-2 text-xs text-amber-800">No proof is attached. Verify only after confirming the payment was received.</p>}
               {x.fee_snapshot && <p className="mt-1 text-xs text-charcoal/60">Fee snapshot: base {String(x.fee_snapshot.base_fee)}{Number(x.fee_snapshot.scholarship_amount) > 0 ? ` · scholarship ${money(Number(x.fee_snapshot.scholarship_amount), x.currency)}` : ""} → {String(x.fee_snapshot.final)} (settings v{String(x.fee_snapshot.settings_version)})</p>}
               <p className="mt-2 flex flex-wrap gap-4">{(x.payment_proofs ?? []).map((pr, i) => <ProofButton key={pr.id} id={pr.id} label={`View proof ${i + 1} (${pr.mime.split("/")[1]})`} />)}</p>
-              {canVerify && (adminCanVerify(x.status, x.method_code) || ["verified", "partially_refunded"].includes(x.status)) && (
+              {canVerify && (adminCanVerify(x.status) || ["verified", "partially_refunded"].includes(x.status)) && (
                 <div className="mt-4 grid gap-3 lg:grid-cols-2">
                   <div className="space-y-2">
-                    {adminCanVerify(x.status, x.method_code) && <div className="flex flex-wrap gap-2">
+                    {adminCanVerify(x.status) && <div className="flex flex-wrap gap-2">
                       {x.status === "proof_submitted" && <form action={reviewPayment}><input type="hidden" name="paymentId" value={x.id} /><input type="hidden" name="back" value={back} /><button className={btnGhost}>Start review</button></form>}
                     </div>}
                     <PaymentVerificationForm paymentId={x.id} back={back} baseAmount={paymentBaseDue(x.fee_snapshot, Number(x.amount))}

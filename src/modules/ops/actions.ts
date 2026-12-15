@@ -16,7 +16,7 @@ import { supabaseRegistrationRepository } from "@/modules/registration/repositor
 import { certificateForRegistration, renderCertificates } from "@/modules/certificates/service";
 import QRCode from "qrcode";
 import { supabasePaymentRepository } from "@/modules/payments/repository";
-import { computeFee } from "@/modules/payments/fees";
+import { ticketIsApproved } from "@/modules/registration/ticket-eligibility";
 import { isCustomNotificationKey, isNotificationKey, TEMPLATE_KEYS, type NotificationKey, type TemplateKey } from "@/modules/notifications/templates";
 
 const db = () => createAdminClient();
@@ -205,11 +205,8 @@ async function ticketApproved(r: Awaited<ReturnType<typeof authenticateRegistran
   if (!r || r.status !== "confirmed") return false;
   if (r.paymentStatus === "verified") return true;
   if (r.scholarshipAmount <= 0) return false;
-  const now = new Date();
-  const methods = (await supabasePaymentRepository.listMethods(r.editionId))
-    .filter((method) => !method.deadline || now <= new Date(method.deadline));
-  return methods.length > 0 && methods.every((method) =>
-    computeFee(method.feeAmount, method.discounts, method.currency, now).final <= r.scholarshipAmount);
+  const methods = await supabasePaymentRepository.listMethods(r.editionId);
+  return ticketIsApproved(r, methods);
 }
 async function confirmedTicketImage(r: StatusRecord): Promise<Buffer> {
   const qrPng = await QRCode.toBuffer(tokenFor(r.registrationId, r.editionId), {

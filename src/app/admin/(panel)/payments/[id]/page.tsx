@@ -54,7 +54,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </Card>
 
         <Card title="Review payment">
-          {canVerify && (adminCanVerify(payment.status, payment.method_code) || isVerified) ? (
+          {payment.status === "pending" && payment.payment_proofs.length === 0 && <p className="text-sm text-amber-800">No proof is attached. Verify only after confirming the payment was received.</p>}
+          {canVerify && (adminCanVerify(payment.status) || isVerified) ? (
             <div className="space-y-4">
               {payment.status === "proof_submitted" && <form action={reviewPayment}>
                 <input type="hidden" name="paymentId" value={payment.id} /><input type="hidden" name="back" value={back} />
