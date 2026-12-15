@@ -14,7 +14,7 @@ export function isNotificationKey(key: string): key is NotificationKey {
 }
 
 export const TEMPLATE_LABELS: Record<TemplateKey, string> = {
-  registration_ack: "Registration acknowledgement", payment_ack: "Payment details received", payment_rejected: "Payment could not be verified",
+  registration_ack: "Registration acknowledgement", payment_ack: "Payment details received", payment_rejected: "payment pending",
   registration_approved: "Registration approved", registration_rejected: "Registration not approved",
   event_reminder: "Event reminder", event_day: "Event-day instructions", post_event_thanks: "Post-event thank-you",
 };
