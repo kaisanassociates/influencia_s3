@@ -163,12 +163,30 @@ export async function registrationDetail(id: string, withPayments: boolean) {
 }
 
 export async function paymentQueue(editionId: string, status?: string) {
-  let q = db().from("payments").select("id,status,amount,currency,method_code,transaction_ref,created_at,registrations!inner(id,reference,edition_id,participants(full_name))")
-    .eq("registrations.edition_id", editionId).order("created_at", { ascending: false }).limit(300);
-  if (status) q = q.eq("status", status);
-  else q = q.in("status", ["pending", "proof_submitted", "under_verification"]);
-  const { data, error } = await q; if (error) throw error;
-  return (data ?? []) as unknown as { id: string; status: string; amount: number; currency: string; method_code: string; transaction_ref: string | null; created_at: string; registrations: { id: string; reference: string; participants: { full_name: string } } }[];
+  const buildQuery = (withCreditDue: boolean) => {
+    let q = db().from("payments").select(withCreditDue
+      ? "id,status,amount,currency,method_code,transaction_ref,created_at,registrations!inner(id,reference,edition_id,scholarship_credit_amount,participants(full_name)),refunds(amount)"
+      : "id,status,amount,currency,method_code,transaction_ref,created_at,registrations!inner(id,reference,edition_id,participants(full_name)),refunds(amount)")
+      .eq("registrations.edition_id", editionId).order("created_at", { ascending: false }).limit(300);
+    if (status) q = q.eq("status", status);
+    else q = q.in("status", ["pending", "proof_submitted", "under_verification"]);
+    return q;
+  };
+  const primary = await buildQuery(true);
+  let data: unknown = primary.data;
+  let error = primary.error;
+  if (error && ["42703", "PGRST204"].includes(error.code) && error.message.includes("scholarship_credit_amount")) {
+    const fallback = await buildQuery(false);
+    data = fallback.data;
+    error = fallback.error;
+  }
+  if (error) throw error;
+  return (data ?? []) as unknown as {
+    id: string; status: string; amount: number | string; currency: string; method_code: string;
+    transaction_ref: string | null; created_at: string;
+    registrations: { id: string; reference: string; scholarship_credit_amount?: number | string | null; participants: { full_name: string } };
+    refunds: { amount: number | string }[];
+  }[];
 }
 
 export interface PaymentDetailRecord {

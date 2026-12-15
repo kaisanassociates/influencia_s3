@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ForbiddenError, requirePermission } from "@/lib/auth";
 import { latestPayment, listRegistrations, resolveEdition } from "@/modules/admin/queries";
 import { toCsv } from "@/modules/admin/csv";
+import { paymentNetAfterAdjustments } from "@/modules/admin/stats";
 import { attendanceReport, attendedOf } from "@/modules/attendance/service";
 import { listCertificates } from "@/modules/certificates/service";
 
@@ -59,12 +60,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
         if (isCollected) adjustedRegistrations.add(registrationId);
         return [
           p.registrations.reference, p.registrations.participants.full_name, p.method_code, p.status,
-          amount, String(p.currency).trim(), scholarshipAdjustment, refunded,
-          Math.max(0, amount - scholarshipAdjustment - refunded),
+          paymentNetAfterAdjustments(amount, refunded, scholarshipAdjustment), String(p.currency).trim(), amount, scholarshipAdjustment, refunded,
           p.transaction_ref, p.admin_remark, p.registrations.scholarship_reason, p.verified_at, p.created_at,
         ];
       });
-      csv = toCsv(["Reference", "Name", "Method", "Status", "Actual payment amount", "Currency", "Scholarship adjustment", "Actual refunds", "Net after adjustments", "Transaction ref", "Payment remark", "Scholarship remark", "Verified at", "Created at"], rows);
+      csv = toCsv(["Reference", "Name", "Method", "Status", "Amount after scholarship/refunds", "Currency", "Original transaction amount", "Scholarship adjustment", "Actual refunds", "Transaction ref", "Payment remark", "Scholarship remark", "Verified at", "Created at"], rows);
     } else if (kind === "attendance") {
       const rows = await attendanceReport(edition.id);
       csv = toCsv(["Reference", "Name", "Email", "Mobile", "Organization", "Category", "Checked in", "Checked in at", "Method"],
