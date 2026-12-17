@@ -28,6 +28,7 @@ export interface PaymentRepository {
   recordWebhook(provider: string, eventId: string, payload: unknown, signatureValid: boolean): Promise<boolean>;
   startReview(paymentId: string, actor: string): Promise<void>;
   verifyWithScholarship(paymentId: string, actor: string, scholarshipAmount: number, scholarshipReason: string): Promise<{ scholarshipAmount: number; creditDue: number; verifiedNow: boolean }>;
+  adjustVerifiedAmount(paymentId: string, actor: string, amount: number, reason: string): Promise<{ previousAmount: number; amount: number; status: string }>;
   reject(paymentId: string, actor: string, reason: string): Promise<void>;
   refund(paymentId: string, actor: string, amount: number, reason: string): Promise<void>;
   audit(entry: AuditEntry): Promise<void>;
@@ -193,4 +194,20 @@ export async function adminRejectPayment(a: Actor, id: string, reason: string, p
 export async function adminRecordRefund(a: Actor, id: string, amount: number, reason: string, pay: PaymentRepository) {
   need(a, "payments.refund");
   await pay.refund(id, a.id, amount, reason); await pay.audit({ actor: a.id, action: "payment.refund_recorded", entityType: "payment", entityId: id, after: { amount, reason } });
+}
+export async function adminAdjustVerifiedPaymentAmount(a: Actor, id: string, amount: number, reason: string, pay: PaymentRepository) {
+  need(a, "payments.verify");
+  if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000 || Math.round(amount * 100) / 100 !== amount) {
+    throw new Error("invalid_amount");
+  }
+  if (reason.trim().length < 3) throw new Error("reason_required");
+  const result = await pay.adjustVerifiedAmount(id, a.id, amount, reason.trim());
+  await pay.audit({
+    actor: a.id,
+    action: "payment.amount_adjusted",
+    entityType: "payment",
+    entityId: id,
+    after: { previous_amount: result.previousAmount, amount: result.amount, status: result.status, reason: reason.trim() },
+  });
+  return result;
 }

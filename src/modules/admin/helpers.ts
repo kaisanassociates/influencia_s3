@@ -22,7 +22,7 @@ export const errMsg = (e: unknown) => {
   const m = e instanceof Error ? e.message : "";
   const known: Record<string, string> = {
     capacity_reached: "Capacity reached — enable the waiting list or raise capacity.", invalid_state: "That isn’t allowed in the current state.",
-    reason_required: "A reason is required.", invalid_amount: "Invalid amount.", payment_not_verified: "No verified payment — verify the payment first (super admin may override).",
+    reason_required: "A reason is required.", invalid_amount: "Enter a valid amount. A new total cannot be less than refunds already recorded.", payment_not_verified: "No verified payment — verify the payment first (super admin may override).",
     invalid_input: "Please check the form: some values are missing or invalid.", slug_taken: "That URL slug is already used.", invalid_video_url: "Enter a valid YouTube, Vimeo, or Instagram video link.",
     invalid_media: "That file isn’t allowed (type or size).", duplicate_key: "That already exists.",
     already_checked_in: "Already checked in.", email_not_configured: "Email isn’t configured yet — set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, and EMAIL_FROM on the server.",
@@ -31,6 +31,8 @@ export const errMsg = (e: unknown) => {
     edition_not_deletable: "Only closed, unfeatured draft editions can be deleted.", edition_in_use: "This edition has registrations or linked media/content and cannot be deleted.",
     edition_delete_migration_missing: "Edition deletion is not configured in the database. Ask the Supabase project owner to apply migration 0020_delete_unused_edition.sql, then retry.",
     invalid_scholarship_amount: "Enter a valid scholarship amount (up to two decimal places).",
+    payment_amount_adjustment_migration_missing: "Direct payment amount changes are not configured in the database. Ask the Supabase project owner to apply migration 0041_admin_payment_amount_adjustment.sql, then retry.",
+    invalid_payment_amount_adjustment_result: "The payment amount could not be confirmed as saved. Refresh the payment and check its current total before retrying.",
     invalid_scholarship_reason: "Scholarship remarks must be 3 to 500 characters when provided.",
     payment_method_unavailable: "No enabled payment method is available for this registration.",
     payment_in_progress: "Another payment is already in progress. Refresh the participant page before trying again.",

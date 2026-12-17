@@ -74,7 +74,34 @@ select 'PASS scholarship change after refund applies both adjustments once'
   where (select amount=600 and status='partially_refunded' from payments where id=:'pid3')
     and (select amount - coalesce((select sum(amount) from refunds where payment_id=:'pid3'),0)=500
       from payments where id=:'pid3');
+select admin_adjust_verified_payment_amount(:'pid3','00000000-0000-0000-0000-0000000000aa',500,'Corrected paid amount');
+select 'PASS direct amount adjustment preserves original and refund records'
+  where (select amount=500 and status='partially_refunded'
+      and fee_snapshot->>'original_transaction_amount'='1000'
+      and (fee_snapshot->'admin_amount_adjustment'->>'new_amount')::numeric=500
+    from payments where id=:'pid3')
+    and (select coalesce(sum(amount),0)=100 from refunds where payment_id=:'pid3')
+    and (select scholarship_credit_amount=0 from registrations where id=:'rid3');
+do $$
+declare pid uuid;
+begin
+  select p.id into pid
+  from payments p
+  join registrations r on r.id = p.registration_id
+  join participants person on person.id = r.participant_id
+  where person.email = 'scholarship@example.test';
+  perform admin_adjust_verified_payment_amount(pid,'00000000-0000-0000-0000-0000000000aa',99,'Below refund total');
+  raise notice 'FAIL amount below refunds allowed';
+  exception when sqlstate 'P0001' then
+    if sqlerrm = 'invalid_amount' then raise notice 'PASS amount below refunds rejected'; else raise; end if;
+end $$;
+select admin_adjust_verified_payment_amount(:'pid2','00000000-0000-0000-0000-0000000000aa',750,'Corrected payment total');
+select 'PASS direct adjustment without refund updates saved amount'
+  where (select amount=750 and status='verified'
+    and fee_snapshot->>'original_transaction_amount'='1000'
+    from payments where id=:'pid2');
 reset role; set role anon;
 do $$ begin perform verify_payment(gen_random_uuid(), null); raise notice 'FAIL anon verify'; exception when others then raise notice 'PASS anon cannot verify'; end $$;
 reset role; set role authenticated;
 do $$ begin perform verify_payment(gen_random_uuid(), null); raise notice 'FAIL authenticated verify'; exception when others then raise notice 'PASS authenticated cannot call verify directly'; end $$;
+do $$ begin perform admin_adjust_verified_payment_amount(gen_random_uuid(), null, 1, 'Not authorized'); raise notice 'FAIL authenticated amount adjustment'; exception when others then raise notice 'PASS authenticated cannot adjust payment amount directly'; end $$;

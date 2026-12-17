@@ -5,9 +5,10 @@ import { requirePageAccess } from "@/lib/auth";
 import { paymentDetail } from "@/modules/admin/queries";
 import { refundPayment, rejectPayment, reviewPayment } from "@/modules/admin/actions";
 import { PaymentVerificationForm } from "@/components/admin/PaymentVerificationForm";
+import { PaymentAmountAdjustmentForm } from "@/components/admin/PaymentAmountAdjustmentForm";
 import { ProofButton } from "@/components/admin/ProofButton";
 import { Badge, btnGhost, Card, field, Flash, money, PageTitle, when, type SP } from "@/components/admin/ui";
-import { paymentBaseDue, paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
+import { paymentBaseDue, paymentFeeBreakdown, paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
 import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
 import { paymentNetAfterAdjustments } from "@/modules/admin/stats";
 
@@ -23,6 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const creditDue = Number(registration.scholarship_credit_amount ?? 0);
   const paymentAmount = Number(payment.amount);
   const originalTransactionAmount = paymentOriginalTransactionAmount(payment.fee_snapshot, paymentAmount);
+  const hasManualAmountAdjustment = Boolean(payment.fee_snapshot?.admin_amount_adjustment);
   const actualRefunds = payment.refunds.reduce((sum, refund) => sum + Number(refund.amount), 0);
   const refundableBalance = Math.max(0, paymentAmount - actualRefunds);
   const netAfterAdjustments = paymentNetAfterAdjustments(paymentAmount, actualRefunds, creditDue);
@@ -47,7 +49,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {isVerified && (scholarship > 0 || creditDue > 0)
               ? <div><dt className="inline text-charcoal/60">Amount after scholarship: </dt><dd className="inline font-semibold">{money(netAfterAdjustments, payment.currency)}</dd></div>
               : <div><dt className="inline text-charcoal/60">Payment amount: </dt><dd className="inline font-semibold">{money(paymentAmount, payment.currency)}</dd></div>}
-            {isVerified && (scholarship > 0 || creditDue > 0) && <div><dt className="inline text-charcoal/60">Original transaction amount: </dt><dd className="inline">{money(originalTransactionAmount, payment.currency)}</dd></div>}
+            {isVerified && (scholarship > 0 || creditDue > 0) && <div><dt className="inline text-charcoal/60">{hasManualAmountAdjustment ? "Amount before correction: " : "Original transaction amount: "}</dt><dd className="inline">{money(originalTransactionAmount, payment.currency)}</dd></div>}
             <div><dt className="inline text-charcoal/60">Transaction reference: </dt><dd className="inline select-all">{payment.transaction_ref ?? "—"}</dd></div>
             {payment.admin_remark && <div><dt className="inline text-charcoal/60">Payment remark: </dt><dd className="inline whitespace-pre-wrap">{payment.admin_remark}</dd></div>}
             {payment.rejection_reason && <div className="text-red-700">Rejection reason: {payment.rejection_reason}</div>}
@@ -61,7 +63,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             )}
             <div><dt className="inline text-charcoal/60">Created: </dt><dd className="inline">{when(payment.created_at)}</dd></div>
           </dl>
-          {payment.fee_snapshot && <p className="mt-3 text-xs text-charcoal/60">Fee snapshot: {String(payment.fee_snapshot.final)} (settings v{String(payment.fee_snapshot.settings_version)})</p>}
+          {payment.fee_snapshot && (() => {
+            const breakdown = paymentFeeBreakdown(payment.fee_snapshot, paymentAmount);
+            return breakdown ? (
+              <p className="mt-3 text-xs text-charcoal/60">
+                Fee snapshot: base {money(breakdown.baseFee, payment.currency)}
+                {breakdown.discountAmount > 0 && ` · ${breakdown.discountLabels.join(", ") || "Other discount"} −${money(breakdown.discountAmount, payment.currency)}`}
+                {breakdown.scholarshipAmount > 0 && ` · scholarship −${money(breakdown.scholarshipAmount, payment.currency)}`}
+                {" → "}{money(breakdown.final, payment.currency)} (settings v{String(payment.fee_snapshot.settings_version)})
+              </p>
+            ) : null;
+          })()}
           {payment.payment_proofs.length > 0 && <div className="mt-4 flex flex-wrap gap-3">{payment.payment_proofs.map((proof, index) =>
             <ProofButton key={proof.id} id={proof.id} label={`View proof ${index + 1} (${proof.mime.split("/")[1]})`} />)}</div>}
         </Card>
@@ -91,6 +103,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Refund amount" className={`${field} max-w-40`} />
             <input name="reason" placeholder="Reason" className={`${field} max-w-xs`} /><button className={btnGhost}>Record refund</button>
           </form>}
+          {canVerify && ["verified", "partially_refunded"].includes(payment.status) && (
+            <PaymentAmountAdjustmentForm
+              paymentId={payment.id}
+              back={back}
+              amount={paymentAmount}
+              minimumAmount={actualRefunds}
+              currency={payment.currency}
+            />
+          )}
         </Card>
       </div>
 

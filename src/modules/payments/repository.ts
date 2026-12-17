@@ -106,6 +106,18 @@ export const supabasePaymentRepository: PaymentRepository = {
     }
     return { scholarshipAmount: applied, creditDue, verifiedNow: result.verified_now };
   },
+  async adjustVerifiedAmount(id, actor, amount, reason) {
+    const data = await rpc("admin_adjust_verified_payment_amount", {
+      p_payment: id, p_actor: actor, p_amount: amount, p_reason: reason,
+    }, "payment_amount_adjustment_migration_missing");
+    if (typeof data !== "object" || data === null || Array.isArray(data)) throw new Error("invalid_payment_amount_adjustment_result");
+    const result = data as Record<string, unknown>;
+    const previousAmount = Number(result.previous_amount), adjustedAmount = Number(result.amount);
+    if (!Number.isFinite(previousAmount) || !Number.isFinite(adjustedAmount) || typeof result.status !== "string") {
+      throw new Error("invalid_payment_amount_adjustment_result");
+    }
+    return { previousAmount, amount: adjustedAmount, status: result.status };
+  },
   async reject(id, actor, reason) { await rpc("reject_payment", { p_payment: id, p_actor: actor, p_reason: reason }); },
   async refund(id, actor, amount, reason) { await rpc("record_refund", { p_payment: id, p_amount: amount, p_reason: reason, p_actor: actor }); },
   async audit(e) {

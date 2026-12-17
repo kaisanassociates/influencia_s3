@@ -11,9 +11,9 @@ import { getAdmin, requirePermission } from "@/lib/auth";
 import { supabasePaymentRepository as payRepo } from "@/modules/payments/repository";
 import { applyScholarship, computeFee } from "@/modules/payments/fees";
 import { validateProof } from "@/modules/payments/upload";
-import { adminRecordRefund, adminRejectPayment, adminStartReview, adminVerifyPayment } from "@/modules/payments/service";
+import { adminAdjustVerifiedPaymentAmount, adminRecordRefund, adminRejectPayment, adminStartReview, adminVerifyPayment } from "@/modules/payments/service";
 import { normalizePhone } from "@/modules/registration/schemas";
-import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, istToIso, optionalScholarshipAmountSchema, participantDeletionSchema, participantEditSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipReasonSchema } from "./schemas";
+import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, istToIso, optionalScholarshipAmountSchema, participantDeletionSchema, participantEditSchema, paymentAmountSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipReasonSchema } from "./schemas";
 import { proofSignedUrl } from "./queries";
 
 const db = () => createAdminClient();
@@ -363,6 +363,17 @@ export async function refundPayment(fd: FormData) {
     const a = await requirePermission("payments.refund");
     const amount = Number(text(fd, "amount")); if (!(amount > 0)) throw new Error("invalid_amount");
     await adminRecordRefund(actor(a), id, amount, text(fd, "reason").trim() || "Refund", payRepo);
+  });
+}
+export async function adjustVerifiedPaymentAmount(fd: FormData) {
+  const id = text(fd, "paymentId"); const path = paymentActionBack(text(fd, "back"), id);
+  await run(path, "Payment amount updated.", async () => {
+    const a = await requirePermission("payments.verify");
+    const parsedAmount = paymentAmountSchema.safeParse(text(fd, "amount"));
+    if (!parsedAmount.success) throw new Error("invalid_amount");
+    const reason = text(fd, "reason").trim();
+    if (reason.length < 3 || reason.length > 500) throw new Error("reason_required");
+    await adminAdjustVerifiedPaymentAmount(actor(a), id, parsedAmount.data, reason, payRepo);
   });
 }
 /** Short-lived (60 s) signed link; permission-checked and audited each time. */
