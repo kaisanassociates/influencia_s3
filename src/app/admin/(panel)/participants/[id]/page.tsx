@@ -6,12 +6,13 @@ import { approveRegistration, changeRegistrationStatus, deleteParticipantPermane
 import { ProofButton } from "@/components/admin/ProofButton";
 import { WhatsAppLinkButton } from "@/components/admin/WhatsAppLinkButton";
 import { PaymentVerificationForm } from "@/components/admin/PaymentVerificationForm";
+import { PaymentAmountAdjustmentForm } from "@/components/admin/PaymentAmountAdjustmentForm";
 import { AdminPaymentMethodSelect } from "@/components/admin/AdminPaymentMethodSelect";
 import { Badge, btn, btnGhost, Card, field, Flash, money, PageTitle, when, type SP } from "@/components/admin/ui";
 import { ALL_CATEGORIES } from "@/modules/registration/categories";
 import { TEMPLATE_KEYS, TEMPLATE_LABELS, type NotificationKey, type TemplateKey } from "@/modules/notifications/templates";
 import { resendNotification } from "@/modules/ops/actions";
-import { paymentBaseDue, paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
+import { paymentBaseDue, paymentFeeBreakdown, paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
 import { adminCanReject, adminCanVerify } from "@/modules/payments/rules";
 import { supabasePaymentRepository } from "@/modules/payments/repository";
 import { paymentNetAfterAdjustments } from "@/modules/admin/stats";
@@ -261,11 +262,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="space-y-6">{pays.map((x) => (
             <div key={x.id} className="rounded-xl border border-charcoal/10 p-4">
               <p className="flex flex-wrap items-center gap-3"><Badge value={x.status} /><strong>{money(displayedPaymentAmount(x), x.currency)}</strong>{displaysScholarshipAdjustedAmount(x) && <span className="text-xs text-charcoal/60">after scholarship</span>}<span className="text-sm text-charcoal/60">{x.method_code} · {when(x.created_at)}</span></p>
-              {displaysScholarshipAdjustedAmount(x) && <p className="mt-1 text-sm text-charcoal/70">Original transaction amount: {money(paymentOriginalTransactionAmount(x.fee_snapshot, Number(x.amount)), x.currency)}</p>}
+              {displaysScholarshipAdjustedAmount(x) && <p className="mt-1 text-sm text-charcoal/70">{x.fee_snapshot?.admin_amount_adjustment ? "Amount before correction:" : "Original transaction amount:"} {money(paymentOriginalTransactionAmount(x.fee_snapshot, Number(x.amount)), x.currency)}</p>}
               {x.transaction_ref && <p className="mt-1 text-sm">Transaction ref: <strong className="select-all">{x.transaction_ref}</strong></p>}
               {x.rejection_reason && <p className="mt-1 text-sm text-red-700">Rejected: {x.rejection_reason}</p>}
               {x.status === "pending" && (x.payment_proofs?.length ?? 0) === 0 && <p className="mt-2 text-xs text-amber-800">No proof is attached. Verify only after confirming the payment was received.</p>}
-              {x.fee_snapshot && <p className="mt-1 text-xs text-charcoal/60">Fee snapshot: base {String(x.fee_snapshot.base_fee)}{Number(x.fee_snapshot.scholarship_amount) > 0 ? ` · scholarship ${money(Number(x.fee_snapshot.scholarship_amount), x.currency)}` : ""} → {String(x.fee_snapshot.final)} (settings v{String(x.fee_snapshot.settings_version)})</p>}
+              {(() => {
+                const breakdown = paymentFeeBreakdown(x.fee_snapshot, Number(x.amount));
+                if (!breakdown || !x.fee_snapshot) return null;
+                return (
+                  <p className="mt-1 text-xs text-charcoal/60">
+                    Fee snapshot: base {money(breakdown.baseFee, x.currency)}
+                    {breakdown.discountAmount > 0 && ` · ${breakdown.discountLabels.join(", ") || "Other discount"} −${money(breakdown.discountAmount, x.currency)}`}
+                    {breakdown.scholarshipAmount > 0 && ` · scholarship −${money(breakdown.scholarshipAmount, x.currency)}`}
+                    {" → "}{money(breakdown.final, x.currency)} (settings v{String(x.fee_snapshot.settings_version)})
+                  </p>
+                );
+              })()}
               <p className="mt-2 flex flex-wrap gap-4">{(x.payment_proofs ?? []).map((pr, i) => <ProofButton key={pr.id} id={pr.id} label={`View proof ${i + 1} (${pr.mime.split("/")[1]})`} />)}</p>
               {canVerify && (adminCanVerify(x.status) || ["verified", "partially_refunded"].includes(x.status)) && (
                 <div className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -283,6 +295,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {canRefund && ["verified", "partially_refunded"].includes(x.status) && refundableBalance(x) > 0 && (
                 <form action={refundPayment} className="mt-4 flex flex-wrap gap-2"><input type="hidden" name="paymentId" value={x.id} /><input type="hidden" name="back" value={back} />
                   <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Refund amount" className={`${field} max-w-40`} /><input name="reason" placeholder="Reason" className={`${field} max-w-xs`} /><button className={btnGhost}>Record refund</button></form>)}
+              {canVerify && ["verified", "partially_refunded"].includes(x.status) && (
+                <PaymentAmountAdjustmentForm
+                  paymentId={x.id}
+                  back={back}
+                  amount={Number(x.amount)}
+                  minimumAmount={(x.refunds ?? []).reduce((sum, refund) => sum + Number(refund.amount), 0)}
+                  currency={x.currency}
+                />
+              )}
               {(x.refunds?.length ?? 0) > 0 && <ul className="mt-3 text-sm text-charcoal/70">{x.refunds!.map((r) => <li key={r.id}>Refund {money(Number(r.amount), x.currency)} — {r.reason} ({when(r.created_at)})</li>)}</ul>}
               <details className="mt-3 text-sm"><summary className="cursor-pointer text-charcoal/70">Transaction history ({x.payment_events?.length ?? 0})</summary>
                 <ol className="mt-2 space-y-1">{(x.payment_events ?? []).map((e) => <li key={e.id}>{when(e.created_at)} — {e.event_type.replace(/_/g, " ")}{e.to_status ? ` → ${e.to_status.replace(/_/g, " ")}` : ""}</li>)}</ol></details>

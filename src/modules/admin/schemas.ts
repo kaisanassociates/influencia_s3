@@ -80,6 +80,11 @@ export const optionalScholarshipAmountSchema = z.string().trim().pipe(z.union([
   scholarshipAmountSchema,
 ]));
 
+export const paymentAmountSchema = z.string().trim()
+  .regex(/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/)
+  .transform(Number)
+  .pipe(z.number().finite().min(0).max(10_000_000));
+
 export const scholarshipReasonSchema = z.string().optional()
   .transform((value) => clean(value ?? "").trim())
   .pipe(z.string().max(500))

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { paymentNetAfterAdjustments, summarizePayments, summarizeRegistrations } from "@/modules/admin/stats";
 import { csvCell, toCsv } from "@/modules/admin/csv";
-import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, optionalScholarshipAmountSchema, participantDeletionSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "@/modules/admin/schemas";
+import { adminPaymentProofSchema, adminUserSchema, editionSettingsSchema, isoToIstInput, istToIso, optionalScholarshipAmountSchema, participantDeletionSchema, paymentAmountSchema, paymentSettingsSchema, registrationAnswerEditSchema, scholarshipAmountSchema, scholarshipReasonSchema } from "@/modules/admin/schemas";
 import { can, PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/rbac";
 
 describe("dashboard stats", () => {
@@ -74,6 +74,13 @@ describe("settings validation", () => {
     }
     expect(optionalScholarshipAmountSchema.parse("1250.50")).toBe(1250.5);
     expect(optionalScholarshipAmountSchema.safeParse("1.999").success).toBe(false);
+  });
+  it("accepts direct payment total adjustments including zero and rejects invalid precision", () => {
+    expect(paymentAmountSchema.parse("0")).toBe(0);
+    expect(paymentAmountSchema.parse("1250.50")).toBe(1250.5);
+    for (const amount of ["", "-1", "1.999", "10000001"]) {
+      expect(paymentAmountSchema.safeParse(amount).success).toBe(false);
+    }
   });
   it("allows an omitted scholarship remark and validates one when provided", () => {
     expect(scholarshipReasonSchema.parse("Need-based support")).toBe("Need-based support");

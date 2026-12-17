@@ -1,12 +1,12 @@
 import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { applyScholarship, computeFee } from "@/modules/payments/fees";
-import { paymentBaseDue, paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
+import { paymentBaseDue, paymentFeeBreakdown, paymentOriginalTransactionAmount } from "@/modules/payments/snapshot";
 import { validateProof, MAX_PROOF_BYTES } from "@/modules/payments/upload";
 import { buildUpiUri, isValidUpiId } from "@/modules/payments/upi";
 import { createOrder, verifyCheckoutSignature, verifyWebhookSignature } from "@/modules/payments/razorpay";
 import {
-  adminRecordRefund, adminRejectPayment, adminVerifyPayment, choosePayment, confirmRazorpay, getPaymentView, handleRazorpayWebhook,
+  adminAdjustVerifiedPaymentAmount, adminRecordRefund, adminRejectPayment, adminVerifyPayment, choosePayment, confirmRazorpay, getPaymentView, handleRazorpayWebhook,
   PermissionError, startRazorpay, submitProof, type AuditEntry, type Deps, type MethodSetting, type PaymentRepository, type PaymentRow,
 } from "@/modules/payments/service";
 import type { StatusRecord } from "@/modules/registration/service";
@@ -45,6 +45,10 @@ function repo(methods: MethodSetting[] = [upi, rzp]) {
       return { scholarshipAmount, creditDue: scholarshipAmount > 0 ? 125 : 0, verifiedNow: true };
     }, reject: async (id, _a, why) => { calls.push(`reject:${id}:${why}`); },
     refund: async (id, _a, amt) => { calls.push(`refund:${id}:${amt}`); }, audit: async (e) => { calls.push(`audit:${e.action}`); audits.push(e); },
+    adjustVerifiedAmount: async (id, _actor, amount, reason) => {
+      calls.push(`amount:${id}:${amount}:${reason}`);
+      return { previousAmount: 1000, amount, status: "verified" };
+    },
   };
   return r;
 }
@@ -75,6 +79,24 @@ describe("fees", () => {
   it("preserves the original transaction amount when the stored amount is scholarship-adjusted", () => {
     expect(paymentOriginalTransactionAmount({ original_transaction_amount: 1000 }, 800)).toBe(1000);
     expect(paymentOriginalTransactionAmount({ final: 800 }, 800)).toBe(800);
+  });
+  it("shows other fee discounts so the saved total reconciles with the scholarship", () => {
+    expect(paymentFeeBreakdown({
+      base_fee: 6999,
+      base_due: 6000,
+      scholarship_amount: 1000,
+      discounts: [
+        { label: "Early registration", type: "fixed", value: 999 },
+        { label: "Scholarship award", type: "fixed", value: 1000 },
+      ],
+      final: 5000,
+    }, 5000)).toEqual({
+      baseFee: 6999,
+      discountAmount: 999,
+      discountLabels: ["Early registration"],
+      scholarshipAmount: 1000,
+      final: 5000,
+    });
   });
 });
 
@@ -259,6 +281,7 @@ describe("admin permissions", () => {
     await expect(adminVerifyPayment(reg, "p1", 0, "", p)).rejects.toBeInstanceOf(PermissionError);
     await expect(adminRejectPayment(reg, "p1", "reason here", p)).rejects.toBeInstanceOf(PermissionError);
     await expect(adminRecordRefund(reg, "p1", 10, "x", p)).rejects.toBeInstanceOf(PermissionError);
+    await expect(adminAdjustVerifiedPaymentAmount(reg, "p1", 700, "Correction", p)).rejects.toBeInstanceOf(PermissionError);
     expect(p.calls).toEqual([]);
   });
   it("finance admin can verify, reject (with reason) and refund, each audited", async () => {
@@ -269,6 +292,17 @@ describe("admin permissions", () => {
     await expect(adminRejectPayment(fin, "p2", " ", p)).rejects.toThrow("reason_required");
   });
   it("super admin can verify", async () => { const p = repo(); await adminVerifyPayment(sup, "p1", 0, "", p); expect(p.calls[0]).toBe("verify:p1:0:"); });
+  it("finance admin can directly adjust a verified total and the change is audited", async () => {
+    const p = repo();
+    await adminAdjustVerifiedPaymentAmount(fin, "p1", 700, "Corrected paid amount", p);
+    expect(p.calls).toEqual(["amount:p1:700:Corrected paid amount", "audit:payment.amount_adjusted"]);
+    expect(p.audits[0].after).toEqual({
+      previous_amount: 1000, amount: 700, status: "verified", reason: "Corrected paid amount",
+    });
+    await expect(adminAdjustVerifiedPaymentAmount(fin, "p1", 1.15, "Corrected amount", p)).resolves.toMatchObject({ amount: 1.15 });
+    await expect(adminAdjustVerifiedPaymentAmount(fin, "p1", 10.001, "Corrected amount", p)).rejects.toThrow("invalid_amount");
+    await expect(adminAdjustVerifiedPaymentAmount(fin, "p1", 700, " ", p)).rejects.toThrow("reason_required");
+  });
   it("finance admin can award a scholarship without an optional remark", async () => {
     const p = repo();
     await adminVerifyPayment(fin, "p1", 250, "", p);
