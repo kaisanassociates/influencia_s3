@@ -44,6 +44,8 @@ describe("server action authorization guard", () => {
   const DELEGATED_ADMIN_ACTIONS: Record<string, RegExp> = {
     removeRegistrationFromList: /setRegistrationRemoved\(fd,\s*true\)/,
     restoreRegistrationToList: /setRegistrationRemoved\(fd,\s*false\)/,
+    verifyPayment: /runVerifyPayment\(/,
+    verifyPaymentForId: /runVerifyPayment\(paymentId,\s*fd\)/,
   };
   const actionFiles = files.filter((f) => /^"use server"/.test(read(f).trimStart()));
   it("finds the action files", () => { expect(actionFiles.length).toBeGreaterThanOrEqual(6); });
@@ -56,7 +58,8 @@ describe("server action authorization guard", () => {
         const body = p.slice(0, (p.indexOf("\nexport ") === -1 ? p.length : p.indexOf("\nexport ")));
         const guarded = /requirePermission\(|getAdmin\(|await me\(\)/.test(body);
         const delegated = DELEGATED_ADMIN_ACTIONS[name]?.test(body) &&
-          /async function setRegistrationRemoved[\s\S]*?requirePermission\("participants\.write"\)/.test(src);
+          (/async function setRegistrationRemoved[\s\S]*?requirePermission\("participants\.write"\)/.test(src) ||
+            /async function runVerifyPayment[\s\S]*?requirePermission\("payments\.verify"\)/.test(src));
         if (HARMLESS.has(name)) continue;
         if (PUBLIC.has(name)) {
           const limited = /rateLimit(Shared)?\(|limited\(|client\(|clientKey\(|await me\(\)|getAdmin\(|requirePermission\(|run\(/.test(body);

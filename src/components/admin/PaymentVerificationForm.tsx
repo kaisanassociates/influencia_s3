@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { btn, field } from "@/components/admin/ui";
-import { verifyPayment } from "@/modules/admin/actions";
+import { verifyPayment, verifyPaymentForId } from "@/modules/admin/actions";
 import { formatMoney } from "@/modules/payments/fees";
 
 export function PaymentVerificationForm({
@@ -36,10 +36,8 @@ export function PaymentVerificationForm({
     return (
       <button
         form={formId}
-        formAction={verifyPayment}
+        formAction={verifyPaymentForId.bind(null, paymentId)}
         formNoValidate
-        name="verifyPaymentId"
-        value={paymentId}
         className={`${btn} disabled:opacity-50`}
       >
         {alreadyVerified ? "Save scholarship adjustment" : "Verify payment"}

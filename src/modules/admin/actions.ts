@@ -333,9 +333,11 @@ export async function submitAdminPaymentProof(fd: FormData) {
     });
   });
 }
-export async function verifyPayment(fd: FormData) {
-  const id = text(fd, "verifyPaymentId") || text(fd, "paymentId"); const path = paymentActionBack(text(fd, "back"), id);
+const PAYMENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function runVerifyPayment(id: string, fd: FormData) {
+  const path = PAYMENT_ID_PATTERN.test(id) ? paymentActionBack(text(fd, "back"), id) : "/admin/participants";
   await run(path, "Payment review and scholarship saved.", async () => {
+    if (!PAYMENT_ID_PATTERN.test(id)) throw new Error("invalid_input");
     const a = await requirePermission("payments.verify");
     let scholarshipAmount = 0;
     let scholarshipReason = "";
@@ -349,6 +351,12 @@ export async function verifyPayment(fd: FormData) {
     }
     await adminVerifyPayment(actor(a), id, scholarshipAmount, scholarshipReason, payRepo);
   });
+}
+export async function verifyPayment(fd: FormData) {
+  await runVerifyPayment(text(fd, "verifyPaymentId") || text(fd, "paymentId"), fd);
+}
+export async function verifyPaymentForId(paymentId: string, fd: FormData) {
+  await runVerifyPayment(paymentId, fd);
 }
 export async function rejectPayment(fd: FormData) {
   const id = text(fd, "paymentId"); const path = paymentActionBack(text(fd, "back"), id);
