@@ -13,9 +13,9 @@ export function TicketPanel({ reference, contact }: { reference: string; contact
   if (!t) return <p role="alert" className="mt-6 text-sm text-red-700">We couldn’t load your ticket. Refresh the page or contact the organizers.</p>;
   return (
     <section className="mt-6 rounded-2xl border border-emerald-300 bg-emerald-50 p-6">
-      <h3 className="font-serif text-2xl">Your confirmed e-ticket</h3>
-      <p className="mt-1 text-sm text-charcoal/75">Thank you for registering. Your seat is approved and your payment is verified or covered by your scholarship.</p>
-      <p className="mt-4 text-sm text-charcoal/75">Show this personal QR code at the registration desk. Download the ticket image to attach it manually in WhatsApp; please don’t share it publicly.</p>
+      <h3 className="font-sans text-2xl font-semibold">Your confirmed e-ticket</h3>
+      <p className="mt-1 font-sans text-sm text-charcoal/75">Thank you for registering. Your seat is approved and your payment is verified or covered by your scholarship.</p>
+      <p className="mt-4 font-sans text-sm text-charcoal/75">Show this personal QR code at the registration desk. Download the ticket image to attach it manually in WhatsApp; please don’t share it publicly.</p>
       <Image unoptimized src={t.imageDataUrl} alt={`Confirmed Influencia e-ticket for ${reference}`} width={1063} height={1417} className="mt-4 h-auto w-full rounded-xl" />
       <div className="mt-5">
         <button type="button" disabled={busy} className="rounded-full bg-crimson px-6 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-white hover:bg-maroon disabled:opacity-60" onClick={() => start(async () => {
