@@ -21,7 +21,9 @@ function wrap(value: string, maxChars: number, maxLines: number) {
     if (line && next.length > maxChars) {
       lines.push(line);
       line = word;
-    } else line = next;
+    } else {
+      line = next;
+    }
   }
   if (line) lines.push(line);
   if (lines.length > maxLines) {
@@ -32,56 +34,12 @@ function wrap(value: string, maxChars: number, maxLines: number) {
   return lines.length ? lines : ["To be announced"];
 }
 
-function textLines(lines: string[], fontSize: number, lineHeight: number) {
-  return {
-    type: "div",
-    props: {
-      style: { display: "flex", flexDirection: "column" },
-      children: lines.map((line) => ({
-        type: "div",
-        props: {
-          style: { fontSize, lineHeight: `${lineHeight}px`, color: "#ffffff" },
-          children: line,
-        },
-      })),
-    },
-  };
-}
-
-function label(text: string, marginTop = 0) {
-  return {
-    type: "div",
-    props: {
-      style: {
-        marginTop,
-        fontSize: 13,
-        fontWeight: 700,
-        letterSpacing: "2.5px",
-        color: "#dc9aa5",
-      },
-      children: text,
-    },
-  };
-}
-
-/**
- * Renders via next/og (Satori + bundled Noto Sans) so text never turns into tofu
- * boxes on serverless Linux runtimes that lack system fonts for sharp/librsvg.
- */
 export async function generateRegistrationTicketImage(data: RegistrationTicketImageData): Promise<Buffer> {
-  const eventTitle = wrap(data.eventTitle, 33, 2);
-  const venue = wrap(data.venue, 36, 2);
-  const name = wrap(data.name, 28, 2);
-  const status = data.confirmed
-    ? "SEAT CONFIRMED"
-    : "REGISTRATION RECEIVED · PAYMENT / APPROVAL PENDING";
-  const heading = data.confirmed ? "CONFIRMED REGISTRATION TICKET" : "REGISTRATION ACKNOWLEDGEMENT";
-  const qrNote = data.confirmed
-    ? "Show your personal QR code at the registration desk."
-    : "Check-in QR becomes valid after approval and payment verification.";
-  const ticketNote = data.confirmed
-    ? "This ticket is for your confirmed seat."
-    : "This acknowledgement is not an entry pass.";
+  const titleLines = wrap(data.eventTitle, 22, 2);
+  const nameLines = wrap(data.name, 24, 2);
+  const titleFontSize = titleLines.length > 1 ? 50 : 58;
+  const status = data.confirmed ? "CHECK-IN QR" : "QR ACTIVE AFTER APPROVAL";
+  const background = data.confirmed ? "#9c1827" : "#3b1d23";
 
   const element = {
     type: "div",
@@ -91,83 +49,125 @@ export async function generateRegistrationTicketImage(data: RegistrationTicketIm
         height: 720,
         display: "flex",
         position: "relative",
-        background: "linear-gradient(135deg, #21171a 0%, #09090b 100%)",
+        flexDirection: "column",
+        alignItems: "center",
+        backgroundColor: background,
         fontFamily: "sans-serif",
+        color: "#ffffff",
       },
       children: [
         {
           type: "div",
           props: {
             style: {
-              width: 16,
-              height: 720,
-              background: "linear-gradient(90deg, #a90f2d 0%, #df2444 100%)",
+              display: "flex",
+              alignItems: "center",
+              marginTop: 42,
             },
+            children: [
+              {
+                type: "div",
+                props: {
+                  style: {
+                    width: 34,
+                    height: 34,
+                    borderRadius: 5,
+                    backgroundColor: "#f6ad35",
+                    marginRight: 16,
+                  },
+                },
+              },
+              {
+                type: "div",
+                props: {
+                  style: { display: "flex", flexDirection: "column" },
+                  children: [
+                    { type: "div", props: { style: { fontSize: 20, lineHeight: "22px", fontWeight: 900, letterSpacing: "3px" }, children: "KAISAN" } },
+                    { type: "div", props: { style: { fontSize: 12, lineHeight: "16px", fontWeight: 800, letterSpacing: "2px" }, children: "ASSOCIATES" } },
+                  ],
+                },
+              },
+            ],
           },
         },
         {
           type: "div",
           props: {
             style: {
+              marginTop: 38,
               display: "flex",
               flexDirection: "column",
-              justifyContent: "space-between",
-              width: 586,
-              height: 720,
-              padding: "56px 24px 64px 48px",
+              alignItems: "center",
+              textAlign: "center",
+            },
+            children: titleLines.map((line) => ({
+              type: "div",
+              props: {
+                style: {
+                  fontSize: titleFontSize,
+                  lineHeight: titleLines.length > 1 ? "58px" : "68px",
+                  fontWeight: 900,
+                  letterSpacing: "-2px",
+                },
+                children: line,
+              },
+            })),
+          },
+        },
+        {
+          type: "div",
+          props: {
+            style: { marginTop: 12, fontSize: 18, fontWeight: 800, letterSpacing: "8px" },
+            children: "E-PASS",
+          },
+        },
+        {
+          type: "div",
+          props: {
+            style: { marginTop: 20, fontSize: 24, lineHeight: "30px", fontWeight: 700, textAlign: "center" },
+            children: data.eventDate,
+          },
+        },
+        {
+          type: "div",
+          props: {
+            style: { marginTop: 6, maxWidth: 860, fontSize: 16, lineHeight: "22px", color: "#f3d5d9", textAlign: "center" },
+            children: data.venue,
+          },
+        },
+        {
+          type: "div",
+          props: {
+            style: {
+              position: "absolute",
+              left: 78,
+              bottom: 42,
+              width: 760,
+              height: 170,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
             },
             children: [
+              { type: "div", props: { style: { fontSize: 14, lineHeight: "18px", fontWeight: 900, letterSpacing: "4px", color: "#f6ad35" }, children: "DELEGATE" } },
               {
                 type: "div",
                 props: {
-                  style: { display: "flex", flexDirection: "column" },
-                  children: [
-                    {
-                      type: "div",
-                      props: {
-                        style: { fontSize: 24, fontWeight: 700, letterSpacing: "7px", color: "#ffffff" },
-                        children: "INFLUENCIA",
-                      },
-                    },
-                    {
-                      type: "div",
-                      props: {
-                        style: { marginTop: 14, fontSize: 17, fontWeight: 700, letterSpacing: "3px", color: "#ef4660" },
-                        children: heading,
-                      },
-                    },
-                    label("EVENT", 56),
-                    {
-                      type: "div",
-                      props: {
-                        style: { marginTop: 12, display: "flex", flexDirection: "column" },
-                        children: textLines(eventTitle, 34, 42),
-                      },
-                    },
-                    label("DATE & TIME", 36),
-                    {
-                      type: "div",
-                      props: {
-                        style: { marginTop: 10, fontSize: 22, color: "#ffffff" },
-                        children: data.eventDate,
-                      },
-                    },
-                    label("VENUE", 34),
-                    {
-                      type: "div",
-                      props: {
-                        style: { marginTop: 10, display: "flex", flexDirection: "column" },
-                        children: textLines(venue, 20, 29),
-                      },
-                    },
-                  ],
+                  style: { marginTop: 8, display: "flex", flexDirection: "column" },
+                  children: nameLines.map((line) => ({
+                    type: "div",
+                    props: { style: { fontSize: 34, lineHeight: "40px", fontWeight: 900 }, children: line },
+                  })),
                 },
               },
               {
                 type: "div",
                 props: {
-                  style: { fontSize: 13, letterSpacing: "1.5px", color: "#a8a2a4" },
-                  children: "KEEP THIS IMAGE AND YOUR REFERENCE FOR YOUR RECORDS",
+                  style: { marginTop: 12, display: "flex", alignItems: "baseline" },
+                  children: [
+                    { type: "div", props: { style: { marginRight: 12, fontSize: 13, fontWeight: 900, letterSpacing: "3px", color: "#f6ad35" }, children: "ID" } },
+                    { type: "div", props: { style: { fontSize: 22, fontWeight: 900, letterSpacing: "2px" }, children: data.reference } },
+                  ],
                 },
               },
             ],
@@ -178,44 +178,26 @@ export async function generateRegistrationTicketImage(data: RegistrationTicketIm
           props: {
             style: {
               position: "absolute",
-              left: 650,
-              top: 54,
-              width: 570,
-              height: 612,
-              borderRadius: 22,
-              backgroundColor: "#171619",
-              border: "2px solid #63202e",
+              right: 82,
+              bottom: 42,
+              width: 220,
+              height: 220,
               display: "flex",
               flexDirection: "column",
-              padding: "42px 44px 36px 46px",
+              alignItems: "center",
+              backgroundColor: "#ffffff",
+              borderRadius: 8,
             },
             children: [
-              label("DELEGATE NAME"),
-              {
-                type: "div",
-                props: {
-                  style: { marginTop: 12, display: "flex", flexDirection: "column" },
-                  children: textLines(name, 29, 36),
-                },
-              },
-              label("REGISTRATION REFERENCE", 28),
-              {
-                type: "div",
-                props: {
-                  style: { marginTop: 10, fontSize: 27, fontWeight: 700, color: "#ffffff" },
-                  children: data.reference,
-                },
-              },
               {
                 type: "div",
                 props: {
                   style: {
                     position: "absolute",
-                    left: 196,
-                    top: 270,
-                    width: 232,
-                    height: 232,
-                    borderRadius: 12,
+                    top: 8,
+                    left: 7,
+                    width: 206,
+                    height: 178,
                     backgroundColor: "#ffffff",
                   },
                 },
@@ -223,34 +205,8 @@ export async function generateRegistrationTicketImage(data: RegistrationTicketIm
               {
                 type: "div",
                 props: {
-                  style: {
-                    marginTop: "auto",
-                    display: "flex",
-                    flexDirection: "column",
-                  },
-                  children: [
-                    {
-                      type: "div",
-                      props: {
-                        style: { fontSize: 14, fontWeight: 700, letterSpacing: "1.5px", color: "#ef4660" },
-                        children: status,
-                      },
-                    },
-                    {
-                      type: "div",
-                      props: {
-                        style: { marginTop: 10, fontSize: 13, color: "#dedadd" },
-                        children: qrNote,
-                      },
-                    },
-                    {
-                      type: "div",
-                      props: {
-                        style: { marginTop: 4, fontSize: 13, color: "#dedadd" },
-                        children: ticketNote,
-                      },
-                    },
-                  ],
+                  style: { marginTop: 191, fontSize: 11, lineHeight: "14px", fontWeight: 900, letterSpacing: "1px", color: "#9c1827", textAlign: "center" },
+                  children: status,
                 },
               },
             ],
@@ -265,7 +221,7 @@ export async function generateRegistrationTicketImage(data: RegistrationTicketIm
   );
 
   return sharp(basePng)
-    .composite([{ input: Buffer.from(data.qrPng), left: 858, top: 336 }])
+    .composite([{ input: Buffer.from(data.qrPng), left: 984, top: 464 }])
     .png({ compressionLevel: 9 })
     .toBuffer();
 }
