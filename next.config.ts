@@ -51,10 +51,12 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  serverExternalPackages: ["fontkit"],
   experimental: {
     serverActions: { bodySizeLimit: "6mb" },
   },
   outputFileTracingIncludes: {
+    "/*": ["./src/modules/registration/fonts/Outfit-latin.woff2"],
     "/registration-status": ["./src/modules/registration/influencia-edition3-epass-template.jpeg"],
   },
   images: { remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/public-media/**" }] : [] },

@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
+import { ticketTextPaths } from "./ticket-font";
 
 export const TICKET_ARTWORK_WIDTH = 1063;
 export const TICKET_ARTWORK_HEIGHT = 1417;
-export const TICKET_FONT_FAMILY = "sans-serif";
 
 export const TICKET_LAYOUT = {
   qrSize: 156,
@@ -159,12 +159,23 @@ async function loadTicketArtwork(): Promise<{ png: Buffer; jpeg: Buffer }> {
     );
   }
 
+  const [hoursText, workshopText, dateText] = await Promise.all([
+    ticketTextPaths("7 Hours Programming", {
+      centerX: 531.5, baseline: 760, fontSize: 44, fontWeight: 400, maxWidth: TICKET_LAYOUT.textMaxWidth,
+    }),
+    ticketTextPaths("Leadership Workshop", {
+      centerX: 531.5, baseline: 817, fontSize: 48, fontWeight: 400, maxWidth: TICKET_LAYOUT.textMaxWidth,
+    }),
+    ticketTextPaths("19 December 2026", {
+      centerX: 531.5, baseline: 911, fontSize: 42, fontWeight: 300, maxWidth: TICKET_LAYOUT.textMaxWidth,
+    }),
+  ]);
   const overlay = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${TICKET_ARTWORK_WIDTH}" height="${TICKET_ARTWORK_HEIGHT}">
       <path d="M 585 1004 C 571 1025 558 1046 549 1065 C 538 1092 535 1125 538 1167" fill="none" stroke="#ec8c92" stroke-opacity=".82" stroke-width="3"/>
-      <text x="531.5" y="760" text-anchor="middle" fill="#f5f5f5" font-family="${TICKET_FONT_FAMILY}" font-size="44">7 Hours Programming</text>
-      <text x="531.5" y="817" text-anchor="middle" fill="#f5f5f5" font-family="${TICKET_FONT_FAMILY}" font-size="48">Leadership Workshop</text>
-      <text x="531.5" y="911" text-anchor="middle" fill="#f5f5f5" font-family="${TICKET_FONT_FAMILY}" font-size="42" font-weight="300">19 December 2026</text>
+      <g fill="#f5f5f5">${hoursText}</g>
+      <g fill="#f5f5f5">${workshopText}</g>
+      <g fill="#f5f5f5">${dateText}</g>
     </svg>
   `);
   const image = sharp(data, { raw: info }).composite([{ input: overlay }]);
@@ -186,14 +197,4 @@ export async function ticketArtworkBackground(): Promise<Buffer> {
 
 export async function ticketArtworkBackgroundJpeg(): Promise<Buffer> {
   return (await ticketArtwork()).jpeg;
-}
-
-export function escapeSvgText(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&apos;",
-  })[character]!);
 }

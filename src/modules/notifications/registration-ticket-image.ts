@@ -1,12 +1,11 @@
 import sharp from "sharp";
 import {
-  escapeSvgText,
-  TICKET_FONT_FAMILY,
   TICKET_LAYOUT,
   ticketArtworkBackground,
   TICKET_ARTWORK_HEIGHT,
   TICKET_ARTWORK_WIDTH,
 } from "@/modules/registration/ticket-artwork";
+import { ticketTextPaths } from "@/modules/registration/ticket-font";
 
 export interface RegistrationTicketImageData {
   name: string;
@@ -19,17 +18,28 @@ export interface RegistrationTicketImageData {
 }
 
 export async function generateRegistrationTicketImage(data: RegistrationTicketImageData): Promise<Buffer> {
-  const name = escapeSvgText(data.name.trim());
-  const reference = escapeSvgText(data.reference.trim());
+  const name = data.name.trim();
+  const reference = data.reference.trim();
   const nameFontSize = Math.max(TICKET_LAYOUT.nameMinFontSize, Math.min(TICKET_LAYOUT.nameMaxFontSize, TICKET_LAYOUT.textMaxWidth / Math.max(name.length * 0.62, 1)));
   const referenceFontSize = Math.max(TICKET_LAYOUT.referenceMinFontSize, Math.min(TICKET_LAYOUT.referenceMaxFontSize, TICKET_LAYOUT.textMaxWidth / Math.max((reference.length + 4) * 0.62, 1)));
   const status = data.confirmed ? "CHECK-IN" : "CHECK-IN AFTER APPROVAL";
   const centerX = TICKET_ARTWORK_WIDTH / 2;
+  const [nameText, referenceText, statusText] = await Promise.all([
+    ticketTextPaths(name, {
+      centerX, baseline: TICKET_LAYOUT.nameBaseline, fontSize: nameFontSize, fontWeight: 700, maxWidth: TICKET_LAYOUT.textMaxWidth,
+    }),
+    ticketTextPaths(`ID: ${reference}`, {
+      centerX, baseline: TICKET_LAYOUT.referenceBaseline, fontSize: referenceFontSize, fontWeight: 600, maxWidth: TICKET_LAYOUT.textMaxWidth,
+    }),
+    ticketTextPaths(status, {
+      centerX, baseline: TICKET_LAYOUT.checkInBaseline, fontSize: 12, fontWeight: 700, maxWidth: TICKET_LAYOUT.textMaxWidth,
+    }),
+  ]);
   const svg = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${TICKET_ARTWORK_WIDTH}" height="${TICKET_ARTWORK_HEIGHT}">
-      <text x="${centerX}" y="${TICKET_LAYOUT.nameBaseline}" text-anchor="middle" fill="#ffb42c" font-family="${TICKET_FONT_FAMILY}" font-size="${nameFontSize}" font-weight="700">${name}</text>
-      <text x="${centerX}" y="${TICKET_LAYOUT.referenceBaseline}" text-anchor="middle" fill="#ffb42c" font-family="${TICKET_FONT_FAMILY}" font-size="${referenceFontSize}" font-weight="600">ID: ${reference}</text>
-      <text x="${centerX}" y="${TICKET_LAYOUT.checkInBaseline}" text-anchor="middle" fill="#a90018" font-family="${TICKET_FONT_FAMILY}" font-size="12" font-weight="700" letter-spacing="1">${status}</text>
+      <g fill="#ffb42c">${nameText}</g>
+      <g fill="#ffb42c">${referenceText}</g>
+      <g fill="#a90018">${statusText}</g>
     </svg>
   `);
   const background = await ticketArtworkBackground();

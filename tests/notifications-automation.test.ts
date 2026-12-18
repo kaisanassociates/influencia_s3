@@ -7,6 +7,7 @@ vi.mock("server-only", () => ({}));
 import { scheduledKeysForDate, localDateKey } from "@/modules/notifications/scheduler";
 import { generateRegistrationTicketImage } from "@/modules/notifications/registration-ticket-image";
 import { ticketArtworkBackground } from "@/modules/registration/ticket-artwork";
+import { ticketTextPaths } from "@/modules/registration/ticket-font";
 import { sendWhatsAppTemplate, whatsappConfigured } from "@/modules/notifications/whatsapp";
 
 const env = {
@@ -84,6 +85,15 @@ describe("WhatsApp Cloud API sender", () => {
 });
 
 describe("registration ticket artwork", () => {
+  it("uses bundled Outfit glyph outlines instead of server-installed fonts", async () => {
+    const paths = await ticketTextPaths("AB", {
+      centerX: 150, baseline: 60, fontSize: 40, fontWeight: 700, maxWidth: 100,
+    });
+    const glyphs = [...paths.matchAll(/<path d="([^"]+)"/g)].map((match) => match[1]);
+    expect(glyphs).toHaveLength(2);
+    expect(glyphs[0]).not.toBe(glyphs[1]);
+  });
+
   it("renders portrait passes on the supplied poster with the participant QR", async () => {
     const qrPng = await QRCode.toBuffer("signed-check-in-token", { width: 208, margin: 1 });
     const ticket = {
