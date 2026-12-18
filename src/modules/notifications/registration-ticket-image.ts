@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import {
   escapeSvgText,
+  TICKET_LAYOUT,
   ticketArtworkBackground,
   TICKET_ARTWORK_HEIGHT,
   TICKET_ARTWORK_WIDTH,
@@ -19,27 +20,24 @@ export interface RegistrationTicketImageData {
 export async function generateRegistrationTicketImage(data: RegistrationTicketImageData): Promise<Buffer> {
   const name = escapeSvgText(data.name.trim());
   const reference = escapeSvgText(data.reference.trim());
-  const nameFontSize = Math.max(18, Math.min(42, 470 / Math.max(name.length * 0.62, 1)));
-  const referenceFontSize = Math.max(15, Math.min(34, 470 / Math.max(reference.length * 0.62, 1)));
+  const nameFontSize = Math.max(TICKET_LAYOUT.nameMinFontSize, Math.min(TICKET_LAYOUT.nameMaxFontSize, TICKET_LAYOUT.textMaxWidth / Math.max(name.length * 0.62, 1)));
+  const referenceFontSize = Math.max(TICKET_LAYOUT.referenceMinFontSize, Math.min(TICKET_LAYOUT.referenceMaxFontSize, TICKET_LAYOUT.textMaxWidth / Math.max((reference.length + 4) * 0.62, 1)));
   const status = data.confirmed ? "CHECK-IN" : "CHECK-IN AFTER APPROVAL";
   const centerX = TICKET_ARTWORK_WIDTH / 2;
-  const qrSize = 156;
-  const qrLeft = Math.floor(centerX - qrSize / 2);
-  const qrTop = 921;
   const svg = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${TICKET_ARTWORK_WIDTH}" height="${TICKET_ARTWORK_HEIGHT}">
-      <text x="${centerX}" y="1108" text-anchor="middle" fill="#ffb42c" font-family="Arial, sans-serif" font-size="${nameFontSize}" font-weight="700">${name}</text>
-      <text x="${centerX}" y="1144" text-anchor="middle" fill="#ffb42c" font-family="Arial, sans-serif" font-size="${referenceFontSize}" font-weight="600">ID: ${reference}</text>
-      <text x="${centerX}" y="1356" text-anchor="middle" fill="#a90018" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">${status}</text>
+      <text x="${centerX}" y="${TICKET_LAYOUT.nameBaseline}" text-anchor="middle" fill="#ffb42c" font-family="Arial, sans-serif" font-size="${nameFontSize}" font-weight="700">${name}</text>
+      <text x="${centerX}" y="${TICKET_LAYOUT.referenceBaseline}" text-anchor="middle" fill="#ffb42c" font-family="Arial, sans-serif" font-size="${referenceFontSize}" font-weight="600">ID: ${reference}</text>
+      <text x="${centerX}" y="${TICKET_LAYOUT.checkInBaseline}" text-anchor="middle" fill="#a90018" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">${status}</text>
     </svg>
   `);
   const background = await ticketArtworkBackground();
-  const qr = await sharp(Buffer.from(data.qrPng)).resize(qrSize, qrSize).png().toBuffer();
+  const qr = await sharp(Buffer.from(data.qrPng)).resize(TICKET_LAYOUT.qrSize, TICKET_LAYOUT.qrSize).png().toBuffer();
 
   return sharp(background)
     .composite([
       { input: svg },
-      { input: qr, left: qrLeft, top: qrTop },
+      { input: qr, left: TICKET_LAYOUT.qrLeft, top: TICKET_LAYOUT.qrTop },
     ])
     .png({ compressionLevel: 9 })
     .toBuffer();

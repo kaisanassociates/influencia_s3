@@ -1,6 +1,7 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { pdfSafe } from "@/modules/certificates/pdf";
 import {
+  TICKET_LAYOUT,
   ticketArtworkBackgroundJpeg,
   TICKET_ARTWORK_HEIGHT,
   TICKET_ARTWORK_WIDTH,
@@ -28,17 +29,29 @@ export async function generateETicketPdf(data: ETicketData): Promise<Uint8Array>
   const gold = rgb(1, 0.706, 0.173);
   const nameSafe = pdfSafe(titleFont, data.name).text;
   const refSafe = pdfSafe(titleFont, data.reference).text;
-  const nameSize = Math.max(9, Math.min(16.5, 235 / Math.max(nameSafe.length * 0.62, 1)));
-  const refSize = Math.max(7.5, Math.min(13, 235 / Math.max((refSafe.length + 4) * 0.62, 1)));
+  const nameSize = Math.max(TICKET_LAYOUT.nameMinFontSize * scale, Math.min(TICKET_LAYOUT.nameMaxFontSize * scale, TICKET_LAYOUT.textMaxWidth * scale / Math.max(nameSafe.length * 0.62, 1)));
+  const refSize = Math.max(TICKET_LAYOUT.referenceMinFontSize * scale, Math.min(TICKET_LAYOUT.referenceMaxFontSize * scale, TICKET_LAYOUT.textMaxWidth * scale / Math.max((refSafe.length + 4) * 0.62, 1)));
   const nameWidth = titleFont.widthOfTextAtSize(nameSafe, nameSize);
   const refLabel = `ID: ${refSafe}`;
   const refWidth = titleFont.widthOfTextAtSize(refLabel, refSize);
-  page.drawText(nameSafe, { x: (TICKET_ARTWORK_WIDTH * scale - nameWidth) / 2, y: (TICKET_ARTWORK_HEIGHT - 1044) * scale, size: nameSize, font: titleFont, color: gold });
-  page.drawText(refLabel, { x: (TICKET_ARTWORK_WIDTH * scale - refWidth) / 2, y: (TICKET_ARTWORK_HEIGHT - 1085) * scale, size: refSize, font: titleFont, color: gold });
+  page.drawText(nameSafe, { x: (TICKET_ARTWORK_WIDTH * scale - nameWidth) / 2, y: (TICKET_ARTWORK_HEIGHT - TICKET_LAYOUT.nameBaseline) * scale, size: nameSize, font: titleFont, color: gold });
+  page.drawText(refLabel, { x: (TICKET_ARTWORK_WIDTH * scale - refWidth) / 2, y: (TICKET_ARTWORK_HEIGHT - TICKET_LAYOUT.referenceBaseline) * scale, size: refSize, font: titleFont, color: gold });
+  const checkIn = "CHECK-IN";
+  const checkInSize = 6;
+  const checkInWidth = titleFont.widthOfTextAtSize(checkIn, checkInSize);
   page.drawText("CHECK-IN", {
-    x: 904 * scale, y: (TICKET_ARTWORK_HEIGHT - 1376) * scale, size: 6, font: titleFont, color: rgb(0.663, 0, 0.094),
+    x: (TICKET_ARTWORK_WIDTH * scale - checkInWidth) / 2,
+    y: (TICKET_ARTWORK_HEIGHT - TICKET_LAYOUT.checkInBaseline) * scale,
+    size: checkInSize,
+    font: titleFont,
+    color: rgb(0.663, 0, 0.094),
   });
   const qr = await pdf.embedPng(data.qrPng);
-  page.drawImage(qr, { x: 904 * scale, y: (TICKET_ARTWORK_HEIGHT - 1211 - 140) * scale, width: 140 * scale, height: 140 * scale });
+  page.drawImage(qr, {
+    x: TICKET_LAYOUT.qrLeft * scale,
+    y: (TICKET_ARTWORK_HEIGHT - TICKET_LAYOUT.qrTop - TICKET_LAYOUT.qrSize) * scale,
+    width: TICKET_LAYOUT.qrSize * scale,
+    height: TICKET_LAYOUT.qrSize * scale,
+  });
   return pdf.save();
 }
