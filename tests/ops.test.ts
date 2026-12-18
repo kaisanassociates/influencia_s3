@@ -76,7 +76,9 @@ describe("event e-ticket PDF", () => {
       eventDate: "19 December 2026, 9:00 am", venue: "Hotel Tiara, Calicut", qrPng: qr,
     });
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
-    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getPageCount()).toBe(1);
+    expect(pdf.getPage(0).getWidth() / pdf.getPage(0).getHeight()).toBeCloseTo(1063 / 1417);
   });
 });
 

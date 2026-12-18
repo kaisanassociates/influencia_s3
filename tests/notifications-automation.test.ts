@@ -83,7 +83,7 @@ describe("WhatsApp Cloud API sender", () => {
 });
 
 describe("registration ticket artwork", () => {
-  it("renders pending and confirmed designs as landscape PNGs with the participant QR", async () => {
+  it("renders portrait passes on the supplied poster with the participant QR", async () => {
     const qrPng = await QRCode.toBuffer("signed-check-in-token", { width: 208, margin: 1 });
     const ticket = {
       name: "Hashim PM",
@@ -99,7 +99,7 @@ describe("registration ticket artwork", () => {
     ]);
     expect(confirmed).not.toEqual(acknowledgement);
     for (const image of [acknowledgement, confirmed]) {
-      expect(await sharp(image).metadata()).toMatchObject({ format: "png", width: 1280, height: 720 });
+      expect(await sharp(image).metadata()).toMatchObject({ format: "png", width: 1063, height: 1417 });
     }
   }, 15_000);
 });
