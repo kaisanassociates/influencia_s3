@@ -4,6 +4,7 @@ import sharp from "sharp";
 
 export const TICKET_ARTWORK_WIDTH = 1063;
 export const TICKET_ARTWORK_HEIGHT = 1417;
+export const TICKET_FONT_FAMILY = "sans-serif";
 
 export const TICKET_LAYOUT = {
   qrSize: 156,
@@ -161,9 +162,9 @@ async function loadTicketArtwork(): Promise<{ png: Buffer; jpeg: Buffer }> {
   const overlay = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${TICKET_ARTWORK_WIDTH}" height="${TICKET_ARTWORK_HEIGHT}">
       <path d="M 585 1004 C 571 1025 558 1046 549 1065 C 538 1092 535 1125 538 1167" fill="none" stroke="#ec8c92" stroke-opacity=".82" stroke-width="3"/>
-      <text x="531.5" y="760" text-anchor="middle" fill="#f5f5f5" font-family="Arial, sans-serif" font-size="44">7 Hours Programming</text>
-      <text x="531.5" y="817" text-anchor="middle" fill="#f5f5f5" font-family="Arial, sans-serif" font-size="48">Leadership Workshop</text>
-      <text x="531.5" y="911" text-anchor="middle" fill="#f5f5f5" font-family="Arial, sans-serif" font-size="42" font-weight="300">19 December 2026</text>
+      <text x="531.5" y="760" text-anchor="middle" fill="#f5f5f5" font-family="${TICKET_FONT_FAMILY}" font-size="44">7 Hours Programming</text>
+      <text x="531.5" y="817" text-anchor="middle" fill="#f5f5f5" font-family="${TICKET_FONT_FAMILY}" font-size="48">Leadership Workshop</text>
+      <text x="531.5" y="911" text-anchor="middle" fill="#f5f5f5" font-family="${TICKET_FONT_FAMILY}" font-size="42" font-weight="300">19 December 2026</text>
     </svg>
   `);
   const image = sharp(data, { raw: info }).composite([{ input: overlay }]);
