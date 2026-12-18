@@ -221,16 +221,45 @@ async function confirmedTicketImage(r: StatusRecord): Promise<Buffer> {
   });
 }
 export async function getMyTicket(reference: string, contact: string): Promise<Ticket | null> {
-  if (!(await client("ticket", 30))) return null;
+  if (!(await client("ticket", 30))) {
+    console.warn("[ticket] unavailable: rate_limited");
+    return null;
+  }
+  let stage = "authentication";
   try {
     const r = await authenticateRegistrant({ reference, contact }, supabaseRegistrationRepository);
-    if (!r || !(await ticketApproved(r))) return null;
+    if (!r) {
+      console.warn("[ticket] unavailable: registrant_not_authenticated");
+      return null;
+    }
+    stage = "eligibility";
+    if (!(await ticketApproved(r))) {
+      console.warn("[ticket] unavailable: ticket_not_approved");
+      return null;
+    }
+    stage = "rendering";
     const image = await confirmedTicketImage(r);
+    let certificate = false;
+    try {
+      stage = "certificate_lookup";
+      certificate = !!(await certificateForRegistration(r.registrationId));
+    } catch (error) {
+      console.error("[ticket] certificate lookup failed", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
     return {
       imageDataUrl: `data:image/png;base64,${image.toString("base64")}`,
-      certificate: !!(await certificateForRegistration(r.registrationId)),
+      certificate,
     };
-  } catch { return null; }
+  } catch (error) {
+    console.error("[ticket] request failed", {
+      stage,
+      errorCode: error instanceof Error && error.message === "qr_secret_missing" ? "qr_secret_missing" : "unexpected_error",
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return null;
+  }
 }
 export async function downloadMyTicket(reference: string, contact: string): Promise<{ filename: string; base64: string } | null> {
   if (!(await client("ticket-dl", 10))) return null;
