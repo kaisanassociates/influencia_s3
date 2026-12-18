@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { scanCheckIn } from "@/modules/ops/actions";
-import { btn, btnGhost, field } from "./ui";
+import { btn, field } from "./ui";
 
 type Result = { tone: "ok" | "warn" | "err"; text: string };
 const MSG: Record<string, string> = { invalid_code: "Not a valid Influencia ticket.", wrong_edition: "This ticket is for a different edition.", not_confirmed: "This registration is not confirmed.", not_found: "Registration not found.", unavailable: "Check-in unavailable. Try again." };
@@ -14,7 +14,6 @@ export function Scanner({ editionCode }: { editionCode: string }) {
   const router = useRouter();
   const [result, setResult] = useState<Result | null>(null);
   const [camera, setCamera] = useState(false);
-  const [supported] = useState(() => typeof window !== "undefined" && "BarcodeDetector" in window);
   const video = useRef<HTMLVideoElement>(null);
   const last = useRef({ v: "", t: 0 });
   const input = useRef<HTMLInputElement>(null);
@@ -50,14 +49,35 @@ export function Scanner({ editionCode }: { editionCode: string }) {
     return () => { stop = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
   }, [camera, submit]);
 
+  const toggleCamera = () => {
+    if (!("BarcodeDetector" in window) || !navigator.mediaDevices?.getUserMedia) {
+      setResult({ tone: "err", text: "Camera scanning isn’t supported in this browser. Try Chrome or enter the ticket code." });
+      return;
+    }
+    setResult(null);
+    setCamera((c) => !c);
+  };
+
   const tone = { ok: "bg-emerald-100 text-emerald-900", warn: "bg-amber-100 text-amber-900", err: "bg-red-100 text-red-800" };
   return (
     <div className="space-y-4">
       <form onSubmit={(e) => { e.preventDefault(); const v = input.current?.value ?? ""; if (input.current) input.current.value = ""; void submit(v); }} className="flex gap-2">
-        <input ref={input} autoFocus autoComplete="off" spellCheck={false} aria-label="Scan or paste ticket code" placeholder="Scan with a USB scanner, or paste the ticket code" className={field} />
+        <input ref={input} autoFocus autoComplete="off" spellCheck={false} aria-label="Scan or paste ticket code" placeholder="Scan with a USB scanner, or paste the ticket code" className={`${field} min-w-0 flex-1`} />
+        <button
+          type="button"
+          aria-label={camera ? "Stop camera scanner" : "Scan with camera"}
+          aria-pressed={camera}
+          title={camera ? "Stop camera scanner" : "Scan with camera"}
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-charcoal/25 bg-white text-charcoal transition hover:border-crimson hover:text-crimson focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson/30"
+          onClick={toggleCamera}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-5 w-5">
+            <path d="M14.5 4h-5L7.5 7H4v13h16V7h-3.5z" />
+            <circle cx="12" cy="13" r="3.5" />
+          </svg>
+        </button>
         <button className={btn}>Check in</button>
       </form>
-      {supported && <button type="button" className={btnGhost} onClick={() => setCamera((c) => !c)}>{camera ? "Stop camera" : "Scan with camera"}</button>}
       {camera && <video ref={video} playsInline muted className="aspect-video w-full max-w-md rounded-xl bg-black" />}
       {result && <p role="status" aria-live="assertive" className={`rounded-xl px-4 py-3 text-sm font-medium ${tone[result.tone]}`}>{result.text}</p>}
     </div>
