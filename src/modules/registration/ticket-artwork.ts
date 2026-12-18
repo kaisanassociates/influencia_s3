@@ -5,6 +5,20 @@ import sharp from "sharp";
 export const TICKET_ARTWORK_WIDTH = 1063;
 export const TICKET_ARTWORK_HEIGHT = 1417;
 
+export const TICKET_LAYOUT = {
+  qrSize: 156,
+  qrLeft: Math.floor(TICKET_ARTWORK_WIDTH / 2 - 156 / 2),
+  qrTop: 921,
+  nameBaseline: 1108,
+  referenceBaseline: 1144,
+  checkInBaseline: 1356,
+  textMaxWidth: 470,
+  nameMinFontSize: 18,
+  nameMaxFontSize: 42,
+  referenceMinFontSize: 15,
+  referenceMaxFontSize: 34,
+} as const;
+
 const PLACEHOLDER_AREA = { left: 438, top: 1004, right: 622, bottom: 1095 };
 const PRINTED_WHITE_TEXT_AREAS = [
   { left: 230, top: 748, right: 810, bottom: 856 },
