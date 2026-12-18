@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import sharp from "sharp";
 
 export const TICKET_ARTWORK_WIDTH = 1063;
@@ -104,7 +105,7 @@ function retouchPrintedWhiteText(data: Buffer, source: Buffer, info: { width: nu
 }
 
 async function loadTicketArtwork(): Promise<{ png: Buffer; jpeg: Buffer }> {
-  const file = new URL("./influencia-edition3-epass-template.jpeg", import.meta.url);
+  const file = join(process.cwd(), "src", "modules", "registration", "influencia-edition3-epass-template.jpeg");
   const { data, info } = await sharp(await readFile(file)).raw().toBuffer({ resolveWithObject: true });
   const source = Buffer.from(data);
 

@@ -54,6 +54,9 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "6mb" },
   },
+  outputFileTracingIncludes: {
+    "/registration-status": ["./src/modules/registration/influencia-edition3-epass-template.jpeg"],
+  },
   images: { remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/public-media/**" }] : [] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
